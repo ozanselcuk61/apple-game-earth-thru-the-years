@@ -289,7 +289,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         for coin in coins where !coin.isCollected {
             let dx = targetPoint.x - coin.position.x
             let dy = targetPoint.y - coin.position.y
-            let dist = hypot(dx, dy)
+            let dist = CGFloat((Double(dx) * Double(dx) + Double(dy) * Double(dy)).squareRoot())
             if dist > 1 && dist < magnetRadius {
                 let step = Swift.min(dist, pullSpeed * CGFloat(deltaTime))
                 coin.position.x += (dx / dist) * step

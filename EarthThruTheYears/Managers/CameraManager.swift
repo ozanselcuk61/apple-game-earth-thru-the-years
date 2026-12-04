@@ -1,3 +1,4 @@
+import Foundation
 import SpriteKit
 
 class CameraManager {
@@ -23,7 +24,7 @@ class CameraManager {
         let clampedX = targetX.clamped(to: minX...maxX)
 
         let currentX = cameraNode.position.x
-        let smoothFactor = 1.0 - pow(1.0 - Constants.cameraLerpFactor, CGFloat(deltaTime * 60.0))
+        let smoothFactor = CGFloat(1.0 - Foundation.pow(Double(1.0 - Constants.cameraLerpFactor), deltaTime * 60.0))
         let newX = CGFloat.lerp(from: currentX, to: clampedX, t: smoothFactor)
         cameraNode.position.x = newX
         cameraNode.position.y = sceneSize.height / 2

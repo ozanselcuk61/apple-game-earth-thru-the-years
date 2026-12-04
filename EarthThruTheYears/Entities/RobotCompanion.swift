@@ -1,3 +1,4 @@
+import Foundation
 import SpriteKit
 
 class RobotCompanion: SKNode {
@@ -50,7 +51,7 @@ class RobotCompanion: SKNode {
         let targetX = target.position.x + followOffset.x * facing
         let targetY = target.position.y + followOffset.y
 
-        let smoothFactor = 1.0 - pow(1.0 - followSpeed, CGFloat(deltaTime * 60.0))
+        let smoothFactor = CGFloat(1.0 - Foundation.pow(Double(1.0 - followSpeed), deltaTime * 60.0))
         let newX = CGFloat.lerp(from: position.x, to: targetX, t: smoothFactor)
         let newY = CGFloat.lerp(from: position.y, to: targetY, t: smoothFactor)
 
@@ -71,9 +72,9 @@ class RobotCompanion: SKNode {
         let attackRange: CGFloat = 340
         guard let targetDino = dinosaurs.first(where: { dino in
             guard dino.isAlive else { return false }
-            let dx = dino.position.x - position.x
-            let dy = (dino.position.y + dino.effectiveBodySize.height / 2) - position.y
-            return hypot(dx, dy) <= attackRange
+            let dx = Double(dino.position.x - position.x)
+            let dy = Double((dino.position.y + dino.effectiveBodySize.height / 2) - position.y)
+            return CGFloat((dx * dx + dy * dy).squareRoot()) <= attackRange
         }) else { return }
 
         attackCooldown = 1.8
