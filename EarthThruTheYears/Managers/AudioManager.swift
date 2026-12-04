@@ -129,21 +129,24 @@ class AudioManager {
     private func makeWAVData(samples: [Int16], sampleRate: Int) -> Data {
         let dataSize = UInt32(samples.count * 2)
         let chunkSize = UInt32(36) + dataSize
-        var data = Data()
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(44 + samples.count * 2)
 
         func appendUInt32(_ value: UInt32) {
-            var le = value.littleEndian
-            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+            bytes.append(UInt8(value & 0xFF))
+            bytes.append(UInt8((value >> 8) & 0xFF))
+            bytes.append(UInt8((value >> 16) & 0xFF))
+            bytes.append(UInt8((value >> 24) & 0xFF))
         }
         func appendUInt16(_ value: UInt16) {
-            var le = value.littleEndian
-            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+            bytes.append(UInt8(value & 0xFF))
+            bytes.append(UInt8((value >> 8) & 0xFF))
         }
 
-        data.append(contentsOf: [0x52, 0x49, 0x46, 0x46]) // "RIFF"
+        bytes.append(contentsOf: [0x52, 0x49, 0x46, 0x46]) // "RIFF"
         appendUInt32(chunkSize)
-        data.append(contentsOf: [0x57, 0x41, 0x56, 0x45]) // "WAVE"
-        data.append(contentsOf: [0x66, 0x6D, 0x74, 0x20]) // "fmt "
+        bytes.append(contentsOf: [0x57, 0x41, 0x56, 0x45]) // "WAVE"
+        bytes.append(contentsOf: [0x66, 0x6D, 0x74, 0x20]) // "fmt "
         appendUInt32(16)                                   // PCM header size
         appendUInt16(1)                                    // PCM format
         appendUInt16(1)                                    // Mono
@@ -151,15 +154,12 @@ class AudioManager {
         appendUInt32(UInt32(sampleRate * 2))               // Byte rate
         appendUInt16(2)                                    // Block align
         appendUInt16(16)                                   // Bits per sample
-        data.append(contentsOf: [0x64, 0x61, 0x74, 0x61]) // "data"
+        bytes.append(contentsOf: [0x64, 0x61, 0x74, 0x61]) // "data"
         appendUInt32(dataSize)
 
-        samples.withUnsafeBufferPointer { buffer in
-            for s in buffer {
-                var le = s.littleEndian
-                withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
-            }
+        for s in samples {
+            appendUInt16(UInt16(bitPattern: s))
         }
-        return data
+        return Data(bytes)
     }
 }

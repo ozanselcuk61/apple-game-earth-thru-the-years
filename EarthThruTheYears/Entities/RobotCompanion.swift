@@ -51,7 +51,7 @@ class RobotCompanion: SKNode {
         let targetX = target.position.x + followOffset.x * facing
         let targetY = target.position.y + followOffset.y
 
-        let smoothFactor = CGFloat(1.0 - Foundation.pow(Double(1.0 - followSpeed), deltaTime * 60.0))
+        let smoothFactor = CGFloat(Swift.min(1.0, Swift.max(0.01, Double(followSpeed) * deltaTime * 60.0)))
         let newX = CGFloat.lerp(from: position.x, to: targetX, t: smoothFactor)
         let newY = CGFloat.lerp(from: position.y, to: targetY, t: smoothFactor)
 

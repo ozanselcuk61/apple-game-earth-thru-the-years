@@ -24,7 +24,7 @@ class CameraManager {
         let clampedX = targetX.clamped(to: minX...maxX)
 
         let currentX = cameraNode.position.x
-        let smoothFactor = CGFloat(1.0 - Foundation.pow(Double(1.0 - Constants.cameraLerpFactor), deltaTime * 60.0))
+        let smoothFactor = CGFloat(Swift.min(1.0, Swift.max(0.01, Double(Constants.cameraLerpFactor) * deltaTime * 60.0)))
         let newX = CGFloat.lerp(from: currentX, to: clampedX, t: smoothFactor)
         cameraNode.position.x = newX
         cameraNode.position.y = sceneSize.height / 2
