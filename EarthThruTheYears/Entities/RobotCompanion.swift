@@ -2,9 +2,13 @@ import SpriteKit
 
 class RobotCompanion: SKNode {
 
-    private let followOffset = CGPoint(x: -50, y: 10)
+    private let baseScale: CGFloat = 0.7
+    private let followOffset = CGPoint(x: -55, y: 75)
     private let followSpeed: CGFloat = 0.08
     private weak var target: SKNode?
+    private var attackCooldown: TimeInterval = 0
+    private var bobTime: TimeInterval = 0
+    private var visualNode: SKNode?
 
     init(target: SKNode) {
         self.target = target
@@ -21,10 +25,11 @@ class RobotCompanion: SKNode {
         zPosition = Constants.ZPosition.robot
 
         let visual = NodeFactory.makeRobot()
-        visual.setScale(0.7) // Slightly smaller than player
+        visual.setScale(baseScale)
         addChild(visual)
+        visualNode = visual
 
-        // No physics collisions - the robot is just visual
+        // No physics collisions - the robot is a visual & attack companion
         let body = SKPhysicsBody(rectangleOf: CGSize(width: 16, height: 20), center: CGPoint(x: 0, y: 10))
         body.categoryBitMask = PhysicsCategory.robot
         body.contactTestBitMask = PhysicsCategory.none
@@ -37,22 +42,65 @@ class RobotCompanion: SKNode {
     func update(deltaTime: TimeInterval) {
         guard let target = target else { return }
 
-        let targetX = target.position.x + followOffset.x
-        let targetY = target.position.y + followOffset.y
-
-        let newX = CGFloat.lerp(from: position.x, to: targetX, t: followSpeed)
-        let newY = CGFloat.lerp(from: position.y, to: targetY, t: followSpeed)
-
-        position = CGPoint(x: newX, y: newY)
-
-        // Face same direction as player
-        if let playerScale = target.childNode(withName: "visual")?.xScale {
-            children.first?.xScale = playerScale > 0 ? 1 : -1
-            // Adjust follow offset based on direction
+        if attackCooldown > 0 {
+            attackCooldown = Swift.max(0, attackCooldown - deltaTime)
         }
 
-        // Slight bobbing animation
-        let bob = sin(CACurrentMediaTime() * 3) * 3
-        position.y += CGFloat(bob)
+        let facing: CGFloat = (target.childNode(withName: "visual")?.xScale ?? 1) >= 0 ? 1 : -1
+        let targetX = target.position.x + followOffset.x * facing
+        let targetY = target.position.y + followOffset.y
+
+        let smoothFactor = 1.0 - pow(1.0 - followSpeed, CGFloat(deltaTime * 60.0))
+        let newX = CGFloat.lerp(from: position.x, to: targetX, t: smoothFactor)
+        let newY = CGFloat.lerp(from: position.y, to: targetY, t: smoothFactor)
+
+        bobTime += deltaTime * 3.0
+        let bob = CGFloat(sin(bobTime)) * 2.5
+
+        position = CGPoint(x: newX, y: newY + bob)
+
+        // Preserve uniform scale when flipping horizontally
+        visualNode?.xScale = facing * baseScale
+        visualNode?.yScale = baseScale
+    }
+
+    /// Fires a laser bolt at the closest dinosaur within range when the Robot Attack buff is active.
+    func tryAttack(dinosaurs: [Dinosaur], in scene: SKScene, onDefeat: (Dinosaur) -> Void) {
+        guard attackCooldown <= 0 else { return }
+
+        let attackRange: CGFloat = 340
+        guard let targetDino = dinosaurs.first(where: { dino in
+            guard dino.isAlive else { return false }
+            let dx = dino.position.x - position.x
+            let dy = (dino.position.y + dino.effectiveBodySize.height / 2) - position.y
+            return hypot(dx, dy) <= attackRange
+        }) else { return }
+
+        attackCooldown = 1.8
+        AudioManager.shared.playLaserSound(on: scene)
+
+        let startPoint = position
+        let endPoint = CGPoint(x: targetDino.position.x,
+                               y: targetDino.position.y + targetDino.effectiveBodySize.height / 2)
+
+        let path = CGMutablePath()
+        path.move(to: startPoint)
+        path.addLine(to: endPoint)
+
+        let beam = SKShapeNode(path: path)
+        beam.strokeColor = ColorPalette.robotAccent
+        beam.lineWidth = 4
+        beam.glowWidth = 4
+        beam.zPosition = Constants.ZPosition.foreground
+        scene.addChild(beam)
+
+        beam.run(SKAction.sequence([
+            SKAction.fadeOut(withDuration: 0.2),
+            SKAction.removeFromParent()
+        ]))
+
+        if targetDino.takeHit() {
+            onDefeat(targetDino)
+        }
     }
 }

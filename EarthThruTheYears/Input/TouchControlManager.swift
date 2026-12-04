@@ -83,9 +83,10 @@ class TouchControlManager: SKNode {
         if location.x < 0 && dpadTouch == nil {
             dpadTouch = touch
             updateDpadFromLocation(location)
-        } else if location.x > 0 && jumpTouch == nil {
+        } else if location.x >= 0 && jumpTouch == nil {
             jumpTouch = touch
             inputState.jumpPressed = true
+            inputState.jumpJustPressed = true
             jumpButton.fillColor = SKColor(red: 0.4, green: 0.7, blue: 1.0, alpha: 0.7)
         }
     }
@@ -112,6 +113,16 @@ class TouchControlManager: SKNode {
         }
     }
 
+    func resetTouches() {
+        dpadTouch = nil
+        jumpTouch = nil
+        inputState.reset()
+        if let indicator = dpadNode.childNode(withName: "indicator") {
+            indicator.position = .zero
+        }
+        jumpButton.fillColor = SKColor(red: 0.3, green: 0.6, blue: 0.9, alpha: 0.4)
+    }
+
     private func updateDpadFromLocation(_ location: CGPoint) {
         let dx = location.x - dpadCenter.x
         let distance = abs(dx)
@@ -129,6 +140,6 @@ class TouchControlManager: SKNode {
     }
 
     func postUpdate() {
-        // Reserved for future use
+        inputState.jumpJustPressed = false
     }
 }

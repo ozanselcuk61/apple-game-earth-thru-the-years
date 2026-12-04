@@ -135,11 +135,7 @@ class OptionsScene: SKScene {
     }
 
     private func resetProgress() {
-        GameManager.shared.totalGold = 0
-        GameManager.shared.extraLifeCounter = 0
-        GameManager.shared.unlockedLevels = [.triassic: 1, .jurassic: 0, .cretaceous: 0]
-        GameManager.shared.marketPurchases = []
-        GameManager.shared.saveProgress()
+        GameManager.shared.resetAllProgress()
 
         let label = SKLabelNode(text: "İlerleme sıfırlandı!")
         label.fontName = Constants.fontName

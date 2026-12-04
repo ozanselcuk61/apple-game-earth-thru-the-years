@@ -154,7 +154,6 @@ class LevelSelectScene: SKScene {
                     AudioManager.shared.playButtonSound(on: self)
                     GameManager.shared.currentLevel = level
                     GameManager.shared.resetForLevel()
-                    GameManager.shared.resetForNewGame()
                     let scene = GameScene(size: size)
                     transitionTo(scene)
                     return

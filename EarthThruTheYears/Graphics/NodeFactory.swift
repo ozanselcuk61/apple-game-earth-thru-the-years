@@ -2,13 +2,23 @@ import SpriteKit
 
 enum NodeFactory {
 
+    // MARK: - Texture Helper
+
+    static func pixelTexture(named name: String) -> SKTexture {
+        let texture = SKTexture(imageNamed: name)
+        texture.filteringMode = .nearest
+        return texture
+    }
+
     // MARK: - Player Character
 
     static func makePlayer(type: CharacterType) -> SKNode {
         let root = SKNode()
         root.name = "player"
 
-        let sprite = SKSpriteNode(imageNamed: type == .boy ? "boy_idle" : "girl_idle")
+        let texture = pixelTexture(named: type == .boy ? "boy_idle" : "girl_idle")
+        let sprite = SKSpriteNode(texture: texture)
+        sprite.name = "sprite"
         sprite.setScale(2.0)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0) // Bottom-center anchor
         sprite.position = CGPoint(x: 0, y: 0)
@@ -23,7 +33,7 @@ enum NodeFactory {
         let root = SKNode()
         root.name = "robot"
 
-        let sprite = SKSpriteNode(imageNamed: "robot")
+        let sprite = SKSpriteNode(texture: pixelTexture(named: "robot"))
         sprite.setScale(2.0)
         root.addChild(sprite)
 
@@ -37,6 +47,10 @@ enum NodeFactory {
         root.name = "dinosaur"
 
         let imageName: String
+        var scale: CGFloat = 2.0
+        var tintColor: SKColor? = nil
+        var tintBlend: CGFloat = 0.0
+
         switch type {
         case .coelophysis:
             imageName = "dino_coelophysis"
@@ -51,16 +65,27 @@ enum NodeFactory {
         case .largeSauropod:
             imageName = "dino_sauropod"
         case .pterodactyl:
-            // No specific pixel art for pterodactyl; reuse raptor
+            // Distinct purple-crimson tint and compact scale for flying dinosaur
             imageName = "dino_raptor"
+            scale = 1.6
+            tintColor = SKColor(red: 0.65, green: 0.25, blue: 0.85, alpha: 1.0)
+            tintBlend = 0.45
         case .plateosaurus:
-            // No specific pixel art for plateosaurus; reuse sauropod
+            // Distinct warm ochre tint and medium scale for Triassic prosauropod
             imageName = "dino_sauropod"
+            scale = 1.45
+            tintColor = SKColor(red: 0.85, green: 0.55, blue: 0.2, alpha: 1.0)
+            tintBlend = 0.35
         }
 
-        let sprite = SKSpriteNode(imageNamed: imageName)
-        sprite.setScale(2.0)
+        let sprite = SKSpriteNode(texture: pixelTexture(named: imageName))
+        sprite.name = "sprite"
+        sprite.setScale(scale)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0) // Bottom-center so dino sits on ground
+        if let tintColor = tintColor {
+            sprite.color = tintColor
+            sprite.colorBlendFactor = tintBlend
+        }
         root.addChild(sprite)
 
         return root
@@ -72,7 +97,7 @@ enum NodeFactory {
         let container = SKNode()
         container.name = "coin"
 
-        let sprite = SKSpriteNode(imageNamed: "coin")
+        let sprite = SKSpriteNode(texture: pixelTexture(named: "coin"))
         sprite.setScale(2.0)
         container.addChild(sprite)
 
@@ -92,9 +117,10 @@ enum NodeFactory {
         let root = SKNode()
         root.name = "endFlag"
 
-        let sprite = SKSpriteNode(imageNamed: "end_flag")
+        let sprite = SKSpriteNode(texture: pixelTexture(named: "end_flag"))
         sprite.setScale(2.0)
-        sprite.position = CGPoint(x: 0, y: 60)
+        sprite.anchorPoint = CGPoint(x: 0.5, y: 0) // Base rests squarely on ground
+        sprite.position = CGPoint(x: 0, y: 0)
         root.addChild(sprite)
 
         return root
@@ -115,9 +141,10 @@ enum NodeFactory {
             imageName = "tree_cretaceous"
         }
 
-        let sprite = SKSpriteNode(imageNamed: imageName)
+        let sprite = SKSpriteNode(texture: pixelTexture(named: imageName))
         sprite.setScale(2.0)
-        sprite.position = CGPoint(x: 0, y: sprite.size.height)
+        sprite.anchorPoint = CGPoint(x: 0.5, y: 0) // Trunk sits squarely on ground
+        sprite.position = CGPoint(x: 0, y: 0)
         root.addChild(sprite)
 
         return root
@@ -153,19 +180,28 @@ enum NodeFactory {
         let root = SKNode()
         root.name = "powerUp"
 
-        let imageName: String
         switch type {
         case .extraLife:
-            imageName = "powerup_life"
+            let sprite = SKSpriteNode(texture: pixelTexture(named: "powerup_life"))
+            sprite.setScale(2.0)
+            root.addChild(sprite)
         case .shield:
-            imageName = "powerup_shield"
+            let sprite = SKSpriteNode(texture: pixelTexture(named: "powerup_shield"))
+            sprite.setScale(2.0)
+            root.addChild(sprite)
         case .speedBoost:
-            imageName = "heart"
-        }
+            // Distinct golden speed badge so it doesn't look like an extra-life heart
+            let badge = SKShapeNode(circleOfRadius: 24)
+            badge.fillColor = SKColor(red: 1.0, green: 0.75, blue: 0.1, alpha: 0.9)
+            badge.strokeColor = .white
+            badge.lineWidth = 2.5
+            root.addChild(badge)
 
-        let sprite = SKSpriteNode(imageNamed: imageName)
-        sprite.setScale(2.0)
-        root.addChild(sprite)
+            let bolt = SKLabelNode(text: "⚡")
+            bolt.fontSize = 26
+            bolt.verticalAlignmentMode = .center
+            root.addChild(bolt)
+        }
 
         // Bounce animation
         let bounce = SKAction.sequence([

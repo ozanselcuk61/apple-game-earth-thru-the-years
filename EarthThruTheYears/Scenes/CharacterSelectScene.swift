@@ -42,8 +42,8 @@ class CharacterSelectScene: SKScene {
         boyContainer.addChild(boyBg)
 
         let boyChar = NodeFactory.makePlayer(type: .boy)
-        boyChar.setScale(2.0)
-        boyChar.position = CGPoint(x: 0, y: 20)
+        boyChar.setScale(1.15)
+        boyChar.position = CGPoint(x: 0, y: -62)
         boyContainer.addChild(boyChar)
         boyPreview = boyChar
 
@@ -51,7 +51,7 @@ class CharacterSelectScene: SKScene {
         boyLabel.fontName = Constants.fontName
         boyLabel.fontSize = 18
         boyLabel.fontColor = ColorPalette.boyColor
-        boyLabel.position = CGPoint(x: 0, y: -100)
+        boyLabel.position = CGPoint(x: 0, y: -110)
         boyContainer.addChild(boyLabel)
 
         // Girl option
@@ -68,8 +68,8 @@ class CharacterSelectScene: SKScene {
         girlContainer.addChild(girlBg)
 
         let girlChar = NodeFactory.makePlayer(type: .girl)
-        girlChar.setScale(2.0)
-        girlChar.position = CGPoint(x: 0, y: 20)
+        girlChar.setScale(1.15)
+        girlChar.position = CGPoint(x: 0, y: -62)
         girlContainer.addChild(girlChar)
         girlPreview = girlChar
 
@@ -77,7 +77,7 @@ class CharacterSelectScene: SKScene {
         girlLabel.fontName = Constants.fontName
         girlLabel.fontSize = 18
         girlLabel.fontColor = ColorPalette.girlColor
-        girlLabel.position = CGPoint(x: 0, y: -100)
+        girlLabel.position = CGPoint(x: 0, y: -110)
         girlContainer.addChild(girlLabel)
 
         // Selection indicator

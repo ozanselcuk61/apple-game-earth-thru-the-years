@@ -4,10 +4,14 @@ class LevelCompleteScene: SKScene {
 
     private let goldCollected: Int
     private let minimumGold: Int
+    private let totalCoins: Int
 
-    init(size: CGSize, goldCollected: Int, minimumGold: Int) {
+    init(size: CGSize, goldCollected: Int, minimumGold: Int, totalCoins: Int? = nil) {
         self.goldCollected = goldCollected
         self.minimumGold = minimumGold
+        let fallbackTotal = LevelCatalog.level(era: GameManager.shared.currentEra,
+                                               subLevel: GameManager.shared.currentLevel).totalCoins
+        self.totalCoins = totalCoins ?? fallbackTotal
         super.init(size: size)
     }
 
@@ -29,11 +33,13 @@ class LevelCompleteScene: SKScene {
         title.position = CGPoint(x: size.width / 2, y: size.height - 120)
         addChild(title)
 
-        // Stars based on gold performance
+        // Stars based on achievable thresholds relative to total coins in level
+        let twoStarTarget = Swift.max(minimumGold + 1, Int(Double(totalCoins) * 0.55))
+        let threeStarTarget = Swift.max(twoStarTarget + 1, Int(Double(totalCoins) * 0.80))
         let starCount: Int
-        if goldCollected >= minimumGold * 3 {
+        if goldCollected >= threeStarTarget {
             starCount = 3
-        } else if goldCollected >= minimumGold * 2 {
+        } else if goldCollected >= twoStarTarget {
             starCount = 2
         } else {
             starCount = 1

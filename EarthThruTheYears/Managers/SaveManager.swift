@@ -11,6 +11,8 @@ class SaveManager {
         static let unlockedJurassic = "unlockedJurassic"
         static let unlockedCretaceous = "unlockedCretaceous"
         static let marketPurchases = "marketPurchases"
+        static let marketUsesRemaining = "marketUsesRemaining"
+        static let lives = "lives"
         static let soundEnabled = "soundEnabled"
         static let musicEnabled = "musicEnabled"
         static let extraLifeCounter = "extraLifeCounter"
@@ -27,13 +29,20 @@ class SaveManager {
         defaults.set(manager.unlockedLevels[.jurassic] ?? 0, forKey: Keys.unlockedJurassic)
         defaults.set(manager.unlockedLevels[.cretaceous] ?? 0, forKey: Keys.unlockedCretaceous)
         defaults.set(Array(manager.marketPurchases), forKey: Keys.marketPurchases)
+        defaults.set(manager.marketUsesRemaining, forKey: Keys.marketUsesRemaining)
+        defaults.set(manager.lives, forKey: Keys.lives)
         defaults.set(manager.extraLifeCounter, forKey: Keys.extraLifeCounter)
-        defaults.synchronize()
     }
 
     func loadGameState(_ manager: GameManager) {
         manager.totalGold = defaults.integer(forKey: Keys.totalGold)
         manager.extraLifeCounter = defaults.integer(forKey: Keys.extraLifeCounter)
+
+        if let savedLives = defaults.object(forKey: Keys.lives) as? Int, savedLives > 0 {
+            manager.lives = savedLives
+        } else {
+            manager.lives = Constants.startingLives
+        }
 
         if let charRaw = defaults.string(forKey: Keys.selectedCharacter),
            let char = CharacterType(rawValue: charRaw) {
@@ -49,8 +58,12 @@ class SaveManager {
             .cretaceous: cre
         ]
 
+        if let uses = defaults.dictionary(forKey: Keys.marketUsesRemaining) as? [String: Int] {
+            manager.marketUsesRemaining = uses.filter { $0.value > 0 }
+        }
+
         if let purchases = defaults.array(forKey: Keys.marketPurchases) as? [String] {
-            manager.marketPurchases = Set(purchases)
+            manager.marketPurchases = Set(purchases.filter { (manager.marketUsesRemaining[$0] ?? 0) > 0 })
         }
     }
 

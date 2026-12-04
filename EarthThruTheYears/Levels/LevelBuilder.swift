@@ -21,6 +21,7 @@ class LevelBuilder {
         // Ground
         let groundNodes = tileMapBuilder.buildGround(levelWidth: levelWidth, era: levelData.era)
         groundNodes.forEach { scene.addChild($0) }
+        let groundSegments = tileMapBuilder.groundSegments
 
         // Platforms
         let platformNodes = tileMapBuilder.buildPlatforms(count: levelData.platformCount,
@@ -36,12 +37,14 @@ class LevelBuilder {
         let coins = placeCoins(levelWidth: levelWidth, platforms: platformNodes)
         coins.forEach { scene.addChild($0) }
 
-        // Dinosaurs
+        // Dinosaurs (including Level 4 Boss)
         let dinosaurs = DinosaurFactory.createDinosaurs(
             count: levelData.enemyCount,
             era: levelData.era,
             subLevel: levelData.subLevel,
-            levelWidth: levelWidth
+            levelWidth: levelWidth,
+            groundSegments: groundSegments,
+            hasBoss: levelData.hasBoss
         )
         dinosaurs.forEach { scene.addChild($0) }
 
@@ -54,8 +57,8 @@ class LevelBuilder {
         endFlag.position = CGPoint(x: levelWidth - 100, y: Constants.groundHeight)
         endFlag.zPosition = Constants.ZPosition.decoration
 
-        let flagBody = SKPhysicsBody(rectangleOf: CGSize(width: 40, height: 120),
-                                      center: CGPoint(x: 0, y: 60))
+        let flagBody = SKPhysicsBody(rectangleOf: CGSize(width: 56, height: 220),
+                                      center: CGPoint(x: 0, y: 110))
         flagBody.categoryBitMask = PhysicsCategory.endFlag
         flagBody.contactTestBitMask = PhysicsCategory.player
         flagBody.collisionBitMask = PhysicsCategory.none
@@ -79,7 +82,8 @@ class LevelBuilder {
             coins: coins,
             dinosaurs: dinosaurs,
             powerUps: powerUps,
-            levelWidth: levelWidth
+            levelWidth: levelWidth,
+            groundSegments: groundSegments
         )
     }
 
@@ -97,13 +101,13 @@ class LevelBuilder {
             // Place coins - 80% walkable, 20% need jump
             let coinY: CGFloat
             if let nearPlatform = platforms.first(where: { abs($0.position.x - x) < 80 }) {
-                coinY = nearPlatform.position.y + 25
+                coinY = nearPlatform.position.y + 38
             } else {
                 let isGroundCoin = i % 5 < 4  // 80% on ground
                 if isGroundCoin {
-                    coinY = Constants.groundHeight + CGFloat.random(in: 15...30)
+                    coinY = Constants.groundHeight + CGFloat.random(in: 30...55)
                 } else {
-                    coinY = Constants.groundHeight + CGFloat.random(in: 40...65)
+                    coinY = Constants.groundHeight + CGFloat.random(in: 85...135)
                 }
             }
 
@@ -134,9 +138,9 @@ class LevelBuilder {
             // Place on platforms if possible
             let y: CGFloat
             if let platform = platforms.filter({ abs($0.position.x - x) < 80 }).first {
-                y = platform.position.y + 40
+                y = platform.position.y + 44
             } else {
-                y = Constants.groundHeight + CGFloat.random(in: 80...150)
+                y = Constants.groundHeight + CGFloat.random(in: 90...150)
             }
 
             powerUp.position = CGPoint(x: x.clamped(to: 200...(levelWidth - 200)), y: y)
@@ -152,4 +156,5 @@ struct LevelComponents {
     let dinosaurs: [Dinosaur]
     let powerUps: [PowerUp]
     let levelWidth: CGFloat
+    let groundSegments: [ClosedRange<CGFloat>]
 }
