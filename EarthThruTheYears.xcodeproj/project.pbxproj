@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A10000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000001; };
+		A10000038 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000040; };
 		A10000002 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000002; };
 		A10000003 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000003; };
 		A10000004 /* CGFloat+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000004; };
@@ -49,6 +50,7 @@
 /* Begin PBXFileReference section */
 		B10000000 /* EarthThruTheYears.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EarthThruTheYears.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		B10000040 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		B10000002 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		B10000003 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
 		B10000004 /* CGFloat+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CGFloat+Extensions.swift"; sourceTree = "<group>"; };
@@ -128,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000001 /* AppDelegate.swift */,
+				B10000040 /* SceneDelegate.swift */,
 				B10000002 /* GameViewController.swift */,
 				B10000039 /* Info.plist */,
 			);
@@ -303,6 +306,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000001 /* AppDelegate.swift in Sources */,
+				A10000038 /* SceneDelegate.swift in Sources */,
 				A10000002 /* GameViewController.swift in Sources */,
 				A10000003 /* Constants.swift in Sources */,
 				A10000004 /* CGFloat+Extensions.swift in Sources */,
