@@ -15,14 +15,16 @@ class PlayerCharacter: SKNode {
     private var speedBoostTimer: TimeInterval = 0
     private var shieldAuraNode: SKShapeNode?
 
-    // Pixel art textures for animation
+    // HD illustrated animation textures
     private let idleTexture: SKTexture
     private let walk1Texture: SKTexture
     private let walk2Texture: SKTexture
     private let jumpTexture: SKTexture
     private var visualSprite: SKSpriteNode?
+    private var shadowNode: SKNode?
     private var walkAnimTimer: TimeInterval = 0
     private var walkFrameIndex = 0
+    private var facingDirection: CGFloat = 1
 
     var isSpeedBoostActive: Bool { speedBoostTimer > 0 }
 
@@ -30,10 +32,10 @@ class PlayerCharacter: SKNode {
         self.characterType = type
         self.health = HealthComponent(lives: GameManager.shared.lives)
         let prefix = type == .boy ? "boy" : "girl"
-        self.idleTexture = NodeFactory.pixelTexture(named: "\(prefix)_idle")
-        self.walk1Texture = NodeFactory.pixelTexture(named: "\(prefix)_walk1")
-        self.walk2Texture = NodeFactory.pixelTexture(named: "\(prefix)_walk2")
-        self.jumpTexture = NodeFactory.pixelTexture(named: "\(prefix)_jump")
+        self.idleTexture = NodeFactory.hdTexture(named: "\(prefix)_idle")
+        self.walk1Texture = NodeFactory.hdTexture(named: "\(prefix)_walk1")
+        self.walk2Texture = NodeFactory.hdTexture(named: "\(prefix)_walk2")
+        self.jumpTexture = NodeFactory.hdTexture(named: "\(prefix)_jump")
         super.init()
         setup()
     }
@@ -46,11 +48,11 @@ class PlayerCharacter: SKNode {
         name = "playerCharacter"
         zPosition = Constants.ZPosition.player
 
-        // Add visual node
         let visual = NodeFactory.makePlayer(type: characterType)
         visual.name = "visual"
         addChild(visual)
         visualSprite = visual.childNode(withName: "sprite") as? SKSpriteNode
+        shadowNode = visual.childNode(withName: "shadow")
 
         // Compound physics body: rounded circle at feet + 76pt total height so player clears platforms cleanly
         let feetCircle = SKPhysicsBody(circleOfRadius: 18, center: CGPoint(x: 0, y: 18))
@@ -78,8 +80,10 @@ class PlayerCharacter: SKNode {
 
         // Flip sprite based on direction
         if direction < -0.1 {
+            facingDirection = -1
             childNode(withName: "visual")?.xScale = -1
         } else if direction > 0.1 {
+            facingDirection = 1
             childNode(withName: "visual")?.xScale = 1
         }
     }
@@ -92,21 +96,34 @@ class PlayerCharacter: SKNode {
             body.applyImpulse(CGVector(dx: 0, dy: Constants.playerJumpImpulse * body.mass))
             isGrounded = false
             coyoteTimer = 0
+            playSquashStretch(scaleX: 0.86, scaleY: 1.16)
+            if let parent = parent {
+                NodeFactory.spawnDustPuff(at: position, in: parent)
+            }
             AudioManager.shared.playJumpSound(on: self)
         } else if isJustPressed && airJumpsRemaining > 0 {
             airJumpsRemaining -= 1
             body.velocity.dy = 0
             body.applyImpulse(CGVector(dx: 0, dy: Constants.playerJumpImpulse * 0.9 * body.mass))
+            playSquashStretch(scaleX: 0.84, scaleY: 1.18)
             showDoubleJumpEffect()
             AudioManager.shared.playJumpSound(on: self)
         }
     }
 
     func beginGroundContact(with surface: SKNode) {
+        let wasAirborne = !isGrounded
         groundedSurfaces.insert(ObjectIdentifier(surface))
         isGrounded = true
         coyoteTimer = 0
         airJumpsRemaining = hasExtraJumpBuff ? 1 : 0
+
+        if wasAirborne {
+            playSquashStretch(scaleX: 1.16, scaleY: 0.86)
+            if let parent = parent {
+                NodeFactory.spawnDustPuff(at: position, in: parent)
+            }
+        }
     }
 
     func endGroundContact(with surface: SKNode) {
@@ -126,6 +143,22 @@ class PlayerCharacter: SKNode {
         airJumpsRemaining = hasExtraJumpBuff ? 1 : 0
     }
 
+    private func playSquashStretch(scaleX: CGFloat, scaleY: CGFloat) {
+        guard let sprite = visualSprite else { return }
+        sprite.removeAction(forKey: "squash")
+        let squash = SKAction.sequence([
+            SKAction.group([
+                SKAction.scaleX(to: scaleX, duration: 0.07),
+                SKAction.scaleY(to: scaleY, duration: 0.07)
+            ]),
+            SKAction.group([
+                SKAction.scaleX(to: 1.0, duration: 0.12),
+                SKAction.scaleY(to: 1.0, duration: 0.12)
+            ])
+        ])
+        sprite.run(squash, withKey: "squash")
+    }
+
     // MARK: - Power-Ups & Damage
 
     func activateShield(duration: TimeInterval) {
@@ -136,15 +169,14 @@ class PlayerCharacter: SKNode {
     func activateSpeedBoost(duration: TimeInterval) {
         speedBoostTimer = Swift.max(speedBoostTimer, duration)
         visualSprite?.color = ColorPalette.goldColor
-        visualSprite?.colorBlendFactor = 0.3
+        visualSprite?.colorBlendFactor = 0.25
     }
 
     func takeDamage() -> Bool {
         let damaged = health.takeDamage()
         if damaged {
             AudioManager.shared.playHurtSound(on: self)
-            // Knockback
-            physicsBody?.velocity = CGVector(dx: -200, dy: 300)
+            physicsBody?.velocity = CGVector(dx: -200 * facingDirection, dy: 300)
         }
         return damaged
     }
@@ -152,10 +184,11 @@ class PlayerCharacter: SKNode {
     private func showShieldAura() {
         if shieldAuraNode == nil {
             let aura = SKShapeNode(circleOfRadius: 68)
-            aura.fillColor = SKColor(red: 0.2, green: 0.8, blue: 1.0, alpha: 0.18)
-            aura.strokeColor = SKColor(red: 0.4, green: 0.9, blue: 1.0, alpha: 0.8)
+            aura.fillColor = SKColor(red: 0.2, green: 0.85, blue: 1.0, alpha: 0.16)
+            aura.strokeColor = SKColor(red: 0.45, green: 0.95, blue: 1.0, alpha: 0.85)
             aura.lineWidth = 3
-            aura.position = CGPoint(x: 0, y: 68)
+            aura.glowWidth = 4
+            aura.position = CGPoint(x: 0, y: 62)
             aura.zPosition = 5
             addChild(aura)
             shieldAuraNode = aura
@@ -164,15 +197,16 @@ class PlayerCharacter: SKNode {
     }
 
     private func showDoubleJumpEffect() {
-        let puff = SKShapeNode(circleOfRadius: 18)
-        puff.fillColor = SKColor(white: 1.0, alpha: 0.6)
-        puff.strokeColor = .clear
-        puff.position = CGPoint(x: 0, y: 6)
-        addChild(puff)
-        puff.run(SKAction.sequence([
+        let ring = SKShapeNode(ellipseOf: CGSize(width: 44, height: 14))
+        ring.fillColor = SKColor(red: 0.45, green: 0.92, blue: 1.0, alpha: 0.45)
+        ring.strokeColor = .white
+        ring.lineWidth = 2
+        ring.position = CGPoint(x: 0, y: 6)
+        addChild(ring)
+        ring.run(SKAction.sequence([
             SKAction.group([
-                SKAction.scale(to: 2.0, duration: 0.25),
-                SKAction.fadeOut(withDuration: 0.25)
+                SKAction.scale(to: 2.1, duration: 0.28),
+                SKAction.fadeOut(withDuration: 0.28)
             ]),
             SKAction.removeFromParent()
         ]))
@@ -203,12 +237,13 @@ class PlayerCharacter: SKNode {
             shieldAuraNode?.isHidden = true
         }
 
+        shadowNode?.isHidden = !isGrounded
+
         // Clamp vertical velocity
         if let body = physicsBody {
             body.velocity.dy = body.velocity.dy.clamped(to: -Constants.maxPlayerVelocityY...Constants.maxPlayerVelocityY)
         }
 
-        // Pixel-art sprite animation
         animateWalk(deltaTime: deltaTime)
     }
 
@@ -220,7 +255,8 @@ class PlayerCharacter: SKNode {
             sprite.texture = jumpTexture
         } else if isMoving {
             walkAnimTimer += deltaTime
-            if walkAnimTimer >= 0.14 {
+            let frameDuration = isSpeedBoostActive ? 0.10 : 0.14
+            if walkAnimTimer >= frameDuration {
                 walkAnimTimer = 0
                 walkFrameIndex = (walkFrameIndex + 1) % 2
             }

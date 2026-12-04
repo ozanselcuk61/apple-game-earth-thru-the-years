@@ -196,16 +196,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func setupPauseButton() {
-        let pauseButton = SKShapeNode(rectOf: CGSize(width: 55, height: 55), cornerRadius: 12)
-        pauseButton.fillColor = SKColor(white: 0.15, alpha: 0.7)
-        pauseButton.strokeColor = SKColor(white: 0.6, alpha: 0.6)
-        pauseButton.lineWidth = 2
-        pauseButton.position = CGPoint(x: -600, y: 290)
+        let pauseButton = SKShapeNode(rectOf: CGSize(width: 48, height: 42), cornerRadius: 14)
+        pauseButton.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
+        pauseButton.strokeColor = SKColor(white: 1.0, alpha: 0.28)
+        pauseButton.lineWidth = 1.5
+        pauseButton.position = CGPoint(x: -592, y: 292)
         pauseButton.name = "pauseButton"
         pauseButton.zPosition = Constants.ZPosition.hud
 
         let pauseLabel = SKLabelNode(text: "⏸")
-        pauseLabel.fontSize = 28
+        pauseLabel.fontSize = 22
         pauseLabel.verticalAlignmentMode = .center
         pauseLabel.name = "pauseButton"
         pauseButton.addChild(pauseLabel)
@@ -306,8 +306,12 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         // Player + Coin
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.coin {
             if let coin = bodyB.node?.parent as? Coin ?? bodyB.node as? Coin, !coin.isCollected {
+                let coinPos = coin.position
                 coin.collect()
+                let gained = GameManager.shared.activeDoubleCoins ? Constants.coinValue * 2 : Constants.coinValue
                 awardGold(Constants.coinValue)
+                NodeFactory.spawnCoinBurst(at: coinPos, in: self)
+                NodeFactory.spawnFloatingText("+\(gained)", at: CGPoint(x: coinPos.x, y: coinPos.y + 18), color: ColorPalette.goldColor, in: self)
                 AudioManager.shared.playCoinSound(on: self)
             }
             return
@@ -318,14 +322,22 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             if let dino = findDinosaur(from: bodyB.node), dino.isAlive {
                 if dino.isStompedBy(player: player) {
                     // Player stomped the dinosaur
+                    let impactPos = CGPoint(x: dino.position.x, y: dino.position.y + dino.effectiveBodySize.height * 0.6)
                     player.physicsBody?.velocity.dy = Constants.playerJumpImpulse * 0.65
+                    NodeFactory.spawnStompBurst(at: impactPos, in: self)
+                    shakeCamera(intensity: dino.isBoss ? 10 : 6)
                     if dino.takeHit() {
+                        let bonus = GameManager.shared.activeDoubleCoins ? dino.rewardPoints * 2 : dino.rewardPoints
                         awardGold(dino.rewardPoints)
+                        NodeFactory.spawnFloatingText("+\(bonus) 🪙", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: ColorPalette.goldColor, in: self)
+                    } else {
+                        NodeFactory.spawnFloatingText("BOOM!", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: .orange, in: self)
                     }
                     AudioManager.shared.playEnemyDefeatSound(on: self)
                 } else {
                     // Player takes damage
                     if player.takeDamage() {
+                        shakeCamera(intensity: 12)
                         player.syncLivesToManager()
                         hud.updateLives(player.health.lives)
                         if !player.health.isAlive {
@@ -340,10 +352,17 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         // Player + PowerUp
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.powerUp {
             if let powerUp = bodyB.node?.parent as? PowerUp ?? bodyB.node as? PowerUp, !powerUp.isCollected {
+                let pPos = powerUp.position
                 powerUp.collect(player: player)
+                NodeFactory.spawnCoinBurst(at: pPos, in: self)
                 hud.updateLives(player.health.lives)
-                if powerUp.type == .extraLife {
+                switch powerUp.type {
+                case .extraLife:
                     hud.showExtraLifeAnimation()
+                case .shield:
+                    NodeFactory.spawnFloatingText("KALKAN!", at: CGPoint(x: pPos.x, y: pPos.y + 24), color: ColorPalette.robotAccent, in: self)
+                case .speedBoost:
+                    NodeFactory.spawnFloatingText("HIZ ARTIŞI!", at: CGPoint(x: pPos.x, y: pPos.y + 24), color: ColorPalette.goldColor, in: self)
                 }
             }
             return
@@ -588,31 +607,38 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
+    private func shakeCamera(intensity: CGFloat) {
+        let shake = SKAction.sequence([
+            SKAction.moveBy(x: intensity, y: intensity * 0.5, duration: 0.03),
+            SKAction.moveBy(x: -intensity * 2, y: -intensity, duration: 0.04),
+            SKAction.moveBy(x: intensity * 1.5, y: intensity * 0.5, duration: 0.04),
+            SKAction.moveBy(x: -intensity * 0.5, y: 0, duration: 0.03)
+        ])
+        cameraManager.cameraNode.run(shake)
+    }
+
     private func showPauseOverlay() {
         let overlay = SKNode()
         overlay.name = "pauseOverlay"
         overlay.zPosition = Constants.ZPosition.overlay
 
-        let bg = SKShapeNode(rectOf: CGSize(width: 400, height: 300), cornerRadius: 20)
-        bg.fillColor = SKColor(white: 0, alpha: 0.8)
-        bg.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.5)
-        bg.lineWidth = 2
+        let dim = SKSpriteNode(color: SKColor(white: 0, alpha: 0.48), size: size)
+        overlay.addChild(dim)
+
+        let bg = NodeFactory.makeGlassCard(size: CGSize(width: 420, height: 310), accentColor: ColorPalette.goldColor, cornerRadius: 24)
         overlay.addChild(bg)
 
-        let title = SKLabelNode(text: "DURAKLADI")
-        title.fontName = Constants.fontName
-        title.fontSize = 28
-        title.fontColor = ColorPalette.goldColor
-        title.position = CGPoint(x: 0, y: 80)
+        let title = NodeFactory.makeTitleLabel(text: "DURAKLADI", fontSize: 32, color: ColorPalette.goldColor)
+        title.position = CGPoint(x: 0, y: 92)
         overlay.addChild(title)
 
-        let resumeButton = NodeFactory.makeButton(text: "Devam Et", size: CGSize(width: 200, height: 50))
-        resumeButton.position = CGPoint(x: 0, y: 10)
+        let resumeButton = NodeFactory.makeButton(text: "Devam Et", size: CGSize(width: 220, height: 52), style: .primary)
+        resumeButton.position = CGPoint(x: 0, y: 8)
         resumeButton.name = "resumeButton"
         overlay.addChild(resumeButton)
 
-        let quitButton = NodeFactory.makeButton(text: "Çık", size: CGSize(width: 200, height: 50))
-        quitButton.position = CGPoint(x: 0, y: -60)
+        let quitButton = NodeFactory.makeButton(text: "Çık", size: CGSize(width: 220, height: 52), style: .danger)
+        quitButton.position = CGPoint(x: 0, y: -68)
         quitButton.name = "quitButton"
         overlay.addChild(quitButton)
 

@@ -9,7 +9,6 @@ class ParallaxBackground {
         let speed: CGFloat
     }
 
-    private var skyNode: SKNode?
     private var wrappingLayers: [WrappingLayer] = []
     private let sceneSize: CGSize
 
@@ -20,7 +19,7 @@ class ParallaxBackground {
     }
 
     private func setupLayers(scene: SKScene, colors: EraColors, era: Era) {
-        // Layer 1: Pixel-art sky backdrop (tiled seamlessly, slow parallax)
+        // Layer 1: Seamless mirror-tiled HD panoramic era backdrop (2x sceneWidth wide)
         let bgName: String
         switch era {
         case .triassic: bgName = "bg_triassic"
@@ -28,30 +27,30 @@ class ParallaxBackground {
         case .cretaceous: bgName = "bg_cretaceous"
         }
 
-        let tileWidth = sceneSize.width
-        let skyA = makeBackgroundSprite(named: bgName, fallbackColor: colors.skyBottom)
-        let skyB = makeBackgroundSprite(named: bgName, fallbackColor: colors.skyBottom)
+        let panoWidth = sceneSize.width * 2.0
+        let skyA = makeBackgroundSprite(named: bgName, width: panoWidth, fallbackColor: colors.skyBottom)
+        let skyB = makeBackgroundSprite(named: bgName, width: panoWidth, fallbackColor: colors.skyBottom)
         skyA.zPosition = Constants.ZPosition.background
         skyB.zPosition = Constants.ZPosition.background
         scene.addChild(skyA)
         scene.addChild(skyB)
-        wrappingLayers.append(WrappingLayer(nodeA: skyA, nodeB: skyB, tileWidth: tileWidth, speed: 0.15))
+        wrappingLayers.append(WrappingLayer(nodeA: skyA, nodeB: skyB, tileWidth: panoWidth, speed: 0.20))
 
-        // Layer 2: Atmosphere particles/clouds (wrapped infinitely across any level length)
-        let atmoWidth: CGFloat = sceneSize.width
+        // Layer 2: Animated era-specific ambient particles (pollen, fireflies, volcanic embers)
+        let atmoWidth = sceneSize.width
         let atmoA = createAtmosphereLayer(era: era, width: atmoWidth)
         let atmoB = createAtmosphereLayer(era: era, width: atmoWidth)
         atmoA.zPosition = Constants.ZPosition.backgroundLayer3
         atmoB.zPosition = Constants.ZPosition.backgroundLayer3
         scene.addChild(atmoA)
         scene.addChild(atmoB)
-        wrappingLayers.append(WrappingLayer(nodeA: atmoA, nodeB: atmoB, tileWidth: atmoWidth, speed: 0.35))
+        wrappingLayers.append(WrappingLayer(nodeA: atmoA, nodeB: atmoB, tileWidth: atmoWidth, speed: 0.42))
     }
 
-    private func makeBackgroundSprite(named name: String, fallbackColor: SKColor) -> SKNode {
-        let texture = NodeFactory.pixelTexture(named: name)
+    private func makeBackgroundSprite(named name: String, width: CGFloat, fallbackColor: SKColor) -> SKNode {
+        let texture = NodeFactory.hdTexture(named: name)
         let sprite = SKSpriteNode(texture: texture)
-        sprite.size = CGSize(width: sceneSize.width + 2, height: sceneSize.height)
+        sprite.size = CGSize(width: width + 2, height: sceneSize.height)
         sprite.anchorPoint = CGPoint(x: 0, y: 0)
         sprite.position = .zero
         if texture.size() == .zero {
@@ -66,32 +65,64 @@ class ParallaxBackground {
 
         switch era {
         case .triassic:
-            for i in 0..<5 {
-                let dust = SKShapeNode(circleOfRadius: CGFloat(30 + (i % 3) * 12))
-                dust.fillColor = SKColor(red: 0.95, green: 0.82, blue: 0.60, alpha: 0.14)
-                dust.strokeColor = .clear
-                dust.position = CGPoint(x: CGFloat(i) * (width / 5.0) + 80,
-                                        y: CGFloat(360 + (i * 53) % 240))
-                node.addChild(dust)
+            // Warm sunlit dust motes floating lazily
+            for i in 0..<14 {
+                let mote = SKShapeNode(circleOfRadius: CGFloat(3 + (i % 3) * 2))
+                mote.fillColor = SKColor(red: 1.0, green: 0.92, blue: 0.65, alpha: 0.45)
+                mote.strokeColor = .clear
+                mote.position = CGPoint(x: CGFloat(i) * (width / 14.0) + 40,
+                                        y: CGFloat(180 + (i * 89) % 440))
+                let drift = SKAction.sequence([
+                    SKAction.moveBy(x: 18, y: 14, duration: 2.4 + Double(i % 3) * 0.5),
+                    SKAction.moveBy(x: -18, y: -14, duration: 2.4 + Double(i % 3) * 0.5)
+                ])
+                drift.timingMode = .easeInEaseOut
+                mote.run(SKAction.repeatForever(drift))
+                node.addChild(mote)
             }
         case .jurassic:
-            for i in 0..<4 {
-                let mist = SKShapeNode(ellipseOf: CGSize(width: CGFloat(180 + (i % 2) * 80),
-                                                         height: CGFloat(34 + (i % 3) * 10)))
-                mist.fillColor = SKColor(white: 1, alpha: 0.10)
-                mist.strokeColor = .clear
-                mist.position = CGPoint(x: CGFloat(i) * (width / 4.0) + 120,
-                                        y: CGFloat(320 + (i * 67) % 260))
-                node.addChild(mist)
+            // Glowing jungle fireflies pulsing gently
+            for i in 0..<16 {
+                let firefly = SKShapeNode(circleOfRadius: CGFloat(3 + (i % 2) * 2))
+                firefly.fillColor = SKColor(red: 0.72, green: 1.0, blue: 0.42, alpha: 0.75)
+                firefly.glowWidth = 4
+                firefly.strokeColor = .clear
+                firefly.position = CGPoint(x: CGFloat(i) * (width / 16.0) + 30,
+                                           y: CGFloat(170 + (i * 73) % 420))
+                let float = SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: 12, y: 20, duration: 1.8 + Double(i % 4) * 0.4),
+                        SKAction.fadeAlpha(to: 0.25, duration: 1.8 + Double(i % 4) * 0.4)
+                    ]),
+                    SKAction.group([
+                        SKAction.moveBy(x: -12, y: -20, duration: 1.8 + Double(i % 4) * 0.4),
+                        SKAction.fadeAlpha(to: 0.85, duration: 1.8 + Double(i % 4) * 0.4)
+                    ])
+                ])
+                firefly.run(SKAction.repeatForever(float))
+                node.addChild(firefly)
             }
         case .cretaceous:
-            for i in 0..<5 {
-                let smoke = SKShapeNode(circleOfRadius: CGFloat(42 + (i % 3) * 14))
-                smoke.fillColor = SKColor(red: 0.28, green: 0.18, blue: 0.14, alpha: 0.18)
-                smoke.strokeColor = .clear
-                smoke.position = CGPoint(x: CGFloat(i) * (width / 5.0) + 90,
-                                         y: CGFloat(380 + (i * 61) % 240))
-                node.addChild(smoke)
+            // Rising glowing volcanic embers
+            for i in 0..<18 {
+                let ember = SKShapeNode(circleOfRadius: CGFloat(2.5 + Double(i % 3) * 1.2))
+                ember.fillColor = i % 2 == 0
+                    ? SKColor(red: 1.0, green: 0.52, blue: 0.12, alpha: 0.85)
+                    : SKColor(red: 1.0, green: 0.82, blue: 0.25, alpha: 0.80)
+                ember.glowWidth = 3
+                ember.strokeColor = .clear
+                let startY = CGFloat(140 + (i * 67) % 360)
+                ember.position = CGPoint(x: CGFloat(i) * (width / 18.0) + 20, y: startY)
+                let rise = SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: 24, y: 120, duration: 2.2 + Double(i % 3) * 0.6),
+                        SKAction.fadeOut(withDuration: 2.2 + Double(i % 3) * 0.6)
+                    ]),
+                    SKAction.moveBy(x: -24, y: -120, duration: 0),
+                    SKAction.fadeIn(withDuration: 0.2)
+                ])
+                ember.run(SKAction.repeatForever(rise))
+                node.addChild(ember)
             }
         }
 

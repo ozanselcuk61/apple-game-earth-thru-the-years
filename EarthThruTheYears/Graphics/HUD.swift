@@ -11,14 +11,14 @@ class HUD: SKNode {
     private let progressFill: SKCropNode
     private let progressFillBar: SKSpriteNode
 
-    private let barWidth: CGFloat = 200
-    private let barHeight: CGFloat = 12
+    private let barWidth: CGFloat = 210
+    private let barHeight: CGFloat = 10
 
     override init() {
-        progressBar = SKShapeNode(rectOf: CGSize(width: barWidth, height: barHeight), cornerRadius: 6)
+        progressBar = SKShapeNode(rectOf: CGSize(width: barWidth, height: barHeight), cornerRadius: 5)
         progressFill = SKCropNode()
-        progressFillBar = SKSpriteNode(color: ColorPalette.buttonColor,
-                                        size: CGSize(width: barWidth - 4, height: barHeight - 4))
+        progressFillBar = SKSpriteNode(color: SKColor(red: 0.25, green: 0.85, blue: 0.45, alpha: 1.0),
+                                        size: CGSize(width: barWidth - 2, height: barHeight - 2))
         super.init()
         setup()
     }
@@ -30,61 +30,86 @@ class HUD: SKNode {
     private func setup() {
         zPosition = Constants.ZPosition.hud
 
-        // Gold icon + label (top left, right of pause button)
-        let coinIcon = SKSpriteNode(texture: NodeFactory.pixelTexture(named: "coin"))
-        coinIcon.size = CGSize(width: 24, height: 24)
-        coinIcon.position = CGPoint(x: -540, y: 290)
+        let glassFill = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
+        let glassStroke = SKColor(white: 1.0, alpha: 0.22)
+
+        // Gold pill (top left, next to pause button)
+        let goldPill = SKShapeNode(rectOf: CGSize(width: 122, height: 42), cornerRadius: 21)
+        goldPill.fillColor = glassFill
+        goldPill.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.6)
+        goldPill.lineWidth = 1.5
+        goldPill.position = CGPoint(x: -492, y: 292)
+        addChild(goldPill)
+
+        let coinIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "coin"))
+        coinIcon.size = CGSize(width: 28, height: 28)
+        coinIcon.position = CGPoint(x: -530, y: 292)
         addChild(coinIcon)
 
         goldLabel.fontName = Constants.fontName
         goldLabel.fontSize = 20
-        goldLabel.fontColor = ColorPalette.textColor
+        goldLabel.fontColor = ColorPalette.goldColor
         goldLabel.horizontalAlignmentMode = .left
         goldLabel.verticalAlignmentMode = .center
-        goldLabel.position = CGPoint(x: -522, y: 290)
+        goldLabel.position = CGPoint(x: -508, y: 292)
         addChild(goldLabel)
 
-        // Active buffs indicator (below gold)
+        // Active buffs indicator (below gold pill)
         buffsLabel.fontName = Constants.fontNameRegular
-        buffsLabel.fontSize = 14
+        buffsLabel.fontSize = 15
         buffsLabel.fontColor = ColorPalette.goldColor
         buffsLabel.horizontalAlignmentMode = .left
         buffsLabel.verticalAlignmentMode = .center
-        buffsLabel.position = CGPoint(x: -550, y: 260)
+        buffsLabel.position = CGPoint(x: -550, y: 256)
         addChild(buffsLabel)
 
-        // Level label (top center)
+        // Center level & progress glass pill
+        let centerPill = SKShapeNode(rectOf: CGSize(width: 260, height: 64), cornerRadius: 18)
+        centerPill.fillColor = glassFill
+        centerPill.strokeColor = glassStroke
+        centerPill.lineWidth = 1.5
+        centerPill.position = CGPoint(x: 0, y: 278)
+        addChild(centerPill)
+
         levelLabel.fontName = Constants.fontName
-        levelLabel.fontSize = 18
-        levelLabel.fontColor = ColorPalette.textColor
+        levelLabel.fontSize = 17
+        levelLabel.fontColor = .white
         levelLabel.horizontalAlignmentMode = .center
         levelLabel.verticalAlignmentMode = .center
-        levelLabel.position = CGPoint(x: 0, y: 292)
+        levelLabel.position = CGPoint(x: 0, y: 296)
         addChild(levelLabel)
 
-        // Progress bar (top center, below level label)
-        progressBar.fillColor = SKColor(white: 0.2, alpha: 0.6)
-        progressBar.strokeColor = SKColor(white: 0.5, alpha: 0.8)
+        // Progress bar inside center pill
+        progressBar.fillColor = SKColor(white: 1.0, alpha: 0.14)
+        progressBar.strokeColor = SKColor(white: 1.0, alpha: 0.25)
         progressBar.lineWidth = 1
-        progressBar.position = CGPoint(x: 0, y: 270)
+        progressBar.position = CGPoint(x: 0, y: 276)
         addChild(progressBar)
 
         progressFillBar.anchorPoint = CGPoint(x: 0, y: 0.5)
-        progressFillBar.position = CGPoint(x: -(barWidth - 4) / 2, y: 0)
+        progressFillBar.position = CGPoint(x: -(barWidth - 2) / 2, y: 0)
         progressFill.addChild(progressFillBar)
 
-        let maskNode = SKSpriteNode(color: .white, size: CGSize(width: barWidth - 4, height: barHeight - 4))
+        let maskNode = SKSpriteNode(color: .white, size: CGSize(width: barWidth - 2, height: barHeight - 2))
         progressFill.maskNode = maskNode
-        progressFill.position = CGPoint(x: 0, y: 270)
+        progressFill.position = CGPoint(x: 0, y: 276)
         addChild(progressFill)
 
-        // Lives compact counter label (shown when lives > 5)
+        // Lives glass pill (top right)
+        let livesPill = SKShapeNode(rectOf: CGSize(width: 174, height: 42), cornerRadius: 21)
+        livesPill.fillColor = glassFill
+        livesPill.strokeColor = ColorPalette.heartColor.withAlphaComponent(0.55)
+        livesPill.lineWidth = 1.5
+        livesPill.position = CGPoint(x: 520, y: 292)
+        addChild(livesPill)
+
+        // Compact counter label (shown when lives > 5)
         livesLabel.fontName = Constants.fontName
         livesLabel.fontSize = 20
-        livesLabel.fontColor = ColorPalette.textColor
+        livesLabel.fontColor = .white
         livesLabel.horizontalAlignmentMode = .left
         livesLabel.verticalAlignmentMode = .center
-        livesLabel.position = CGPoint(x: 545, y: 290)
+        livesLabel.position = CGPoint(x: 522, y: 292)
         livesLabel.isHidden = true
         addChild(livesLabel)
 
@@ -100,29 +125,26 @@ class HUD: SKNode {
         guard safeLives != currentDisplayedLives else { return }
         currentDisplayedLives = safeLives
 
-        // Remove all previous heart nodes cleanly (no leak regardless of life count)
         heartNodes.forEach { $0.removeFromParent() }
         heartNodes.removeAll()
 
-        let heartTexture = NodeFactory.pixelTexture(named: "heart")
+        let heartTexture = NodeFactory.hdTexture(named: "heart")
 
         if safeLives <= 5 {
             livesLabel.isHidden = true
-            // Right-aligned inside safe area (x <= 590)
-            let rightEdge: CGFloat = 585
-            let spacing: CGFloat = 30
+            let rightEdge: CGFloat = 584
+            let spacing: CGFloat = 31
             for i in 0..<safeLives {
                 let heart = SKSpriteNode(texture: heartTexture)
-                heart.size = CGSize(width: 24, height: 22)
-                heart.position = CGPoint(x: rightEdge - CGFloat(i) * spacing, y: 290)
+                heart.size = CGSize(width: 26, height: 24)
+                heart.position = CGPoint(x: rightEdge - CGFloat(i) * spacing, y: 292)
                 addChild(heart)
                 heartNodes.append(heart)
             }
         } else {
-            // Compact "heart xN" display so hearts never overflow off screen
             let heart = SKSpriteNode(texture: heartTexture)
-            heart.size = CGSize(width: 26, height: 24)
-            heart.position = CGPoint(x: 525, y: 290)
+            heart.size = CGSize(width: 28, height: 26)
+            heart.position = CGPoint(x: 500, y: 292)
             addChild(heart)
             heartNodes.append(heart)
 
@@ -144,7 +166,7 @@ class HUD: SKNode {
     }
 
     func updateLevel(era: Era, level: Int) {
-        levelLabel.text = "\(era.name) - Bölüm \(level)"
+        levelLabel.text = "\(era.name) • Bölüm \(level)"
     }
 
     func updateProgress(_ progress: CGFloat) {
@@ -162,11 +184,14 @@ class HUD: SKNode {
 
         childNode(withName: "goldReq")?.removeFromParent()
 
-        let reqLabel = SKLabelNode(text: "Gereken Altın: \(current)/\(required)")
-        reqLabel.fontName = Constants.fontNameRegular
-        reqLabel.fontSize = 14
-        reqLabel.fontColor = current >= required ? .green : ColorPalette.goldColor
-        reqLabel.position = CGPoint(x: 0, y: 246)
+        let reqLabel = SKLabelNode(text: "Hedef Altın: \(current)/\(required)")
+        reqLabel.fontName = Constants.fontName
+        reqLabel.fontSize = 12
+        reqLabel.fontColor = current >= required
+            ? SKColor(red: 0.4, green: 1.0, blue: 0.55, alpha: 1.0)
+            : ColorPalette.goldColor
+        reqLabel.verticalAlignmentMode = .center
+        reqLabel.position = CGPoint(x: 0, y: 258)
         reqLabel.name = "goldReq"
         addChild(reqLabel)
     }
@@ -174,14 +199,14 @@ class HUD: SKNode {
     func showExtraLifeAnimation() {
         let label = SKLabelNode(text: "+1 CAN!")
         label.fontName = Constants.fontName
-        label.fontSize = 30
+        label.fontSize = 34
         label.fontColor = ColorPalette.heartColor
         label.position = CGPoint(x: 0, y: 0)
         addChild(label)
 
         let anim = SKAction.sequence([
             SKAction.group([
-                SKAction.moveBy(x: 0, y: 80, duration: 1.0),
+                SKAction.moveBy(x: 0, y: 90, duration: 1.0),
                 SKAction.fadeOut(withDuration: 1.0),
                 SKAction.scale(to: 1.5, duration: 1.0)
             ]),

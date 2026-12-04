@@ -22,7 +22,7 @@ class TileMapBuilder {
 
         let colors = ColorPalette.colors(for: era)
         let groundY = Constants.groundHeight
-        let groundTexture = NodeFactory.pixelTexture(named: groundImageName(for: era))
+        let groundTexture = NodeFactory.hdTexture(named: groundImageName(for: era))
 
         // Build contiguous solid ground ranges with safe start and end zones (no pits at spawn, boss, or end flag)
         let safeStartEnd = sceneSize.width
@@ -69,7 +69,7 @@ class TileMapBuilder {
             guard segmentWidth > 0 else { continue }
             let centerX = segment.lowerBound + segmentWidth / 2
 
-            // Physics & base fill
+            // Physics & deep earth fill
             let ground = SKSpriteNode(color: colors.groundBottom, size: CGSize(width: segmentWidth, height: groundY))
             ground.position = CGPoint(x: centerX, y: groundY / 2)
             ground.zPosition = Constants.ZPosition.ground
@@ -84,25 +84,29 @@ class TileMapBuilder {
             ground.physicsBody = body
             nodes.append(ground)
 
-            // Tile pixel-art ground texture along the surface of this segment
-            let tileDrawWidth: CGFloat = 150
-            let tileDrawHeight: CGFloat = 60
+            // Tile HD illustrated ground cross-section along segment (grass tufts poke 26pt above walkable surface)
+            let tileDrawWidth: CGFloat = 320
+            let tileDrawHeight: CGFloat = 148
             var tileX = segment.lowerBound
             while tileX < segment.upperBound {
                 let remaining = segment.upperBound - tileX
                 let drawW = Swift.min(tileDrawWidth, remaining)
-                let tileNode = SKSpriteNode(texture: groundTexture, size: CGSize(width: drawW, height: tileDrawHeight))
+                let cropRatio = drawW / tileDrawWidth
+                let tileTex = cropRatio < 0.999
+                    ? SKTexture(rect: CGRect(x: 0, y: 0, width: cropRatio, height: 1.0), in: groundTexture)
+                    : groundTexture
+                let tileNode = SKSpriteNode(texture: tileTex, size: CGSize(width: drawW + 1, height: tileDrawHeight))
                 tileNode.anchorPoint = CGPoint(x: 0, y: 1)
-                tileNode.position = CGPoint(x: tileX, y: groundY)
-                tileNode.zPosition = Constants.ZPosition.ground + 0.1
+                tileNode.position = CGPoint(x: tileX, y: groundY + 26)
+                tileNode.zPosition = Constants.ZPosition.ground + 0.2
                 nodes.append(tileNode)
                 tileX += drawW
             }
 
-            // Deep dirt extension below ground
+            // Deep dirt extension below screen bottom
             let dirt = SKSpriteNode(color: colors.groundBottom,
-                                    size: CGSize(width: segmentWidth, height: 60))
-            dirt.position = CGPoint(x: centerX, y: -30)
+                                    size: CGSize(width: segmentWidth, height: 80))
+            dirt.position = CGPoint(x: centerX, y: -40)
             dirt.zPosition = Constants.ZPosition.ground - 1
             nodes.append(dirt)
         }
@@ -114,7 +118,7 @@ class TileMapBuilder {
 
     func buildPlatforms(count: Int, levelWidth: CGFloat, era: Era) -> [SKNode] {
         var platforms: [SKNode] = []
-        let platformTexture = NodeFactory.pixelTexture(named: "platform")
+        let platformTexture = NodeFactory.hdTexture(named: "platform")
         let spacing = levelWidth / CGFloat(count + 1)
 
         for i in 0..<count {
@@ -122,12 +126,14 @@ class TileMapBuilder {
             let x = spacing * CGFloat(i + 1) + CGFloat(random.nextInt(upperBound: 80) - 40)
             let y = Constants.groundHeight + CGFloat(random.nextInt(upperBound: 50) + 95)
 
-            let platform = SKSpriteNode(texture: platformTexture, size: CGSize(width: width, height: 24))
+            let platform = SKSpriteNode(texture: platformTexture, size: CGSize(width: width, height: 48))
             platform.position = CGPoint(x: x, y: y)
-            platform.zPosition = Constants.ZPosition.ground
+            platform.zPosition = Constants.ZPosition.ground + 0.3
             platform.name = "platform"
 
-            let body = SKPhysicsBody(rectangleOf: platform.size)
+            // Walkable physics slab aligned to the grassy top half of the stone platform
+            let body = SKPhysicsBody(rectangleOf: CGSize(width: width * 0.94, height: 24),
+                                     center: CGPoint(x: 0, y: 6))
             body.categoryBitMask = PhysicsCategory.platform
             body.collisionBitMask = PhysicsCategory.player | PhysicsCategory.enemy
             body.contactTestBitMask = PhysicsCategory.player
@@ -141,25 +147,35 @@ class TileMapBuilder {
         return platforms
     }
 
-    // MARK: - Decorations (Trees)
+    // MARK: - Decorations (Trees & Mossy Rocks)
 
     func buildDecorations(levelWidth: CGFloat, era: Era) -> [SKNode] {
         var decorations: [SKNode] = []
-        let treeSpacing = CGFloat(random.nextInt(upperBound: 150) + 220)
+        let spacing = CGFloat(random.nextInt(upperBound: 140) + 210)
         var x: CGFloat = 180
+        var index = 0
 
-        while x < levelWidth - 200 {
-            // Only place trees on solid ground with margin from pit edges
+        while x < levelWidth - 220 {
             let isOnSolidGround = groundSegments.contains { segment in
-                x >= segment.lowerBound + 55 && x <= segment.upperBound - 55
+                x >= segment.lowerBound + 65 && x <= segment.upperBound - 65
             }
             if isOnSolidGround {
-                let tree = NodeFactory.makeTree(era: era)
-                tree.position = CGPoint(x: x, y: Constants.groundHeight)
-                tree.zPosition = Constants.ZPosition.decoration
-                decorations.append(tree)
+                if index % 3 == 2 {
+                    let rock = NodeFactory.makeRockBush()
+                    rock.position = CGPoint(x: x, y: Constants.groundHeight)
+                    rock.zPosition = Constants.ZPosition.decoration - 1
+                    decorations.append(rock)
+                } else {
+                    let tree = NodeFactory.makeTree(era: era)
+                    let scaleVar = CGFloat(random.nextInt(upperBound: 25) + 88) / 100.0
+                    tree.setScale(scaleVar)
+                    tree.position = CGPoint(x: x, y: Constants.groundHeight)
+                    tree.zPosition = Constants.ZPosition.decoration - 2
+                    decorations.append(tree)
+                }
+                index += 1
             }
-            x += treeSpacing + CGFloat(random.nextInt(upperBound: 100))
+            x += spacing + CGFloat(random.nextInt(upperBound: 90))
         }
 
         return decorations
