@@ -50,6 +50,7 @@ enum Constants {
 }
 
 /// Computes the exact visible & safe-area bounds in scene coordinates for any iPhone/iPad aspect ratio and orientation.
+@MainActor
 struct ViewportLayout {
     let visibleWidth: CGFloat
     let visibleHeight: CGFloat
@@ -97,6 +98,7 @@ struct ViewportLayout {
     }
 }
 
+@MainActor
 protocol ResponsiveScene: AnyObject {
     func updateLayout(for view: SKView)
 }
