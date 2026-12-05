@@ -296,6 +296,7 @@ enum NodeFactory {
 
     static func makeMenuBackdrop(era: Era = .jurassic, sceneSize: CGSize) -> SKNode {
         let root = SKNode()
+        root.name = "menuBackdrop"
         root.zPosition = -50
 
         let bgName: String
@@ -305,15 +306,20 @@ enum NodeFactory {
         case .cretaceous: bgName = "bg_cretaceous"
         }
 
-        // Crop left half of panoramic texture so it frames cleanly at 16:9
+        // Crop left half of panoramic texture and aspect-fill the scene size
         let fullTexture = hdTexture(named: bgName)
         let leftHalf = SKTexture(rect: CGRect(x: 0, y: 0, width: 0.5, height: 1.0), in: fullTexture)
-        let bgSprite = SKSpriteNode(texture: leftHalf, size: sceneSize)
+        let bgAspect: CGFloat = 16.0 / 9.0
+        let fillW = Swift.max(sceneSize.width, sceneSize.height * bgAspect)
+        let fillH = fillW / bgAspect
+        let bgSprite = SKSpriteNode(texture: leftHalf, size: CGSize(width: fillW, height: fillH))
+        bgSprite.name = "backdropSprite"
         bgSprite.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         root.addChild(bgSprite)
 
         // Sleek dark atmospheric scrim so foreground UI pops cleanly
         let scrim = SKSpriteNode(color: SKColor(red: 0.04, green: 0.08, blue: 0.10, alpha: 0.56), size: sceneSize)
+        scrim.name = "backdropScrim"
         scrim.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         scrim.zPosition = 1
         root.addChild(scrim)

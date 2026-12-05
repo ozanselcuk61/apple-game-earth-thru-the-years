@@ -32,6 +32,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     private var pressedKeys: Set<UIKeyboardHIDUsage> = []
     private var keyboardJumpJustPressed = false
 
+    // Live layout tracking so safe-area or rotation changes always snap HUD & controls immediately
+    private var lastLayoutViewSize: CGSize = .zero
+    private var lastLayoutSafeInsets: UIEdgeInsets = .zero
+
     override init(size: CGSize) {
         self.levelData = LevelCatalog.level(era: GameManager.shared.currentEra,
                                              subLevel: GameManager.shared.currentLevel)
@@ -45,6 +49,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     override func didMove(to view: SKView) {
         // Enable multitouch!
         view.isMultipleTouchEnabled = true
+
+        // Ensure scene size matches exact view aspect ratio before building camera & parallax
+        let exactSize = ViewportLayout.sceneSize(for: view)
+        if size != exactSize {
+            size = exactSize
+        }
+        scaleMode = .aspectFit
 
         setupPhysics()
         setupBackground()
@@ -62,9 +73,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         applyMarketPowerUps()
     }
 
+    override func didChangeSize(_ oldSize: CGSize) {
+        super.didChangeSize(oldSize)
+        if let skView = view {
+            updateLayout(for: skView)
+        }
+    }
+
     func updateLayout(for view: SKView) {
         guard hud != nil, touchControls != nil else { return }
-        let layout = ViewportLayout.compute(for: view, sceneSize: size)
+
+        let targetSize = ViewportLayout.sceneSize(for: view)
+        if size != targetSize {
+            size = targetSize
+        }
+        scaleMode = .aspectFit
+
+        lastLayoutViewSize = view.bounds.size
+        lastLayoutSafeInsets = view.safeAreaInsets
+
+        cameraManager?.updateSceneSize(size)
+        parallaxBackground?.updateSceneSize(size)
+
+        let layout = ViewportLayout.compute(for: view, sceneSize: size, scaleMode: scaleMode)
         hud.updateLayout(layout)
         touchControls.updateLayout(layout)
 
@@ -219,6 +250,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     // MARK: - Game Loop
 
     override func update(_ currentTime: TimeInterval) {
+        if let skView = view,
+           (skView.bounds.size != lastLayoutViewSize || skView.safeAreaInsets != lastLayoutSafeInsets) {
+            updateLayout(for: skView)
+        }
         guard !isLevelComplete && !isPaused2 else { return }
 
         let deltaTime: TimeInterval
@@ -299,10 +334,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         for platform in platforms {
             // Physics box is centered at y + 8 with height 18 -> top surface is at y + 17
             let platformTopY = platform.position.y + 17
-            let shouldCollide = playerFeetY >= platformTopY - 8 && playerVelY <= 35
-            platform.physicsBody?.collisionBitMask = shouldCollide
-                ? (PhysicsCategory.player | PhysicsCategory.enemy)
-                : PhysicsCategory.enemy
+            // Only make platform solid when player's feet are above its top and descending (or standing)
+            let isSolid = playerFeetY >= platformTopY - 10 && playerVelY <= 40
+            platform.physicsBody?.categoryBitMask = isSolid ? PhysicsCategory.platform : PhysicsCategory.none
         }
     }
 
@@ -412,7 +446,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
             let surfaceTopY: CGFloat = bodyB.categoryBitMask == PhysicsCategory.platform
                 ? surfaceNode.position.y + 17
                 : surfaceNode.position.y + (surfaceNode.frame.height / 2)
-            if player.position.y >= surfaceTopY - 14 && (player.physicsBody?.velocity.dy ?? 0) <= 35 {
+            if player.position.y >= surfaceTopY - 14 && (player.physicsBody?.velocity.dy ?? 0) <= 80 {
                 player.beginGroundContact(with: surfaceNode)
             }
         }
@@ -709,7 +743,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
 
         let cardGroup = SKNode()
         cardGroup.name = "pauseCardGroup"
-        let layout = ViewportLayout.compute(for: view, sceneSize: size)
+        let layout = ViewportLayout.compute(for: view, sceneSize: size, scaleMode: scaleMode)
         cardGroup.setScale(Swift.min(1.0, layout.safeWidth / 460.0))
         overlay.addChild(cardGroup)
 

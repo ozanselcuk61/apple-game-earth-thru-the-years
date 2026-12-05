@@ -65,6 +65,7 @@ class PlayerCharacter: SKNode {
         body.collisionBitMask = PhysicsCategory.ground | PhysicsCategory.platform
         body.allowsRotation = false
         body.friction = 0.0
+        body.linearDamping = 0.0
         body.restitution = 0
         body.mass = 1.0
         physicsBody = body
@@ -92,8 +93,8 @@ class PlayerCharacter: SKNode {
         guard let body = physicsBody else { return }
 
         if isGrounded || coyoteTimer > 0 {
-            body.velocity.dy = 0
-            body.applyImpulse(CGVector(dx: 0, dy: Constants.playerJumpImpulse * body.mass))
+            body.velocity.dy = Constants.playerJumpImpulse
+            groundedSurfaces.removeAll()
             isGrounded = false
             coyoteTimer = 0
             playSquashStretch(scaleX: 0.86, scaleY: 1.16)
@@ -103,8 +104,7 @@ class PlayerCharacter: SKNode {
             AudioManager.shared.playJumpSound(on: self)
         } else if isJustPressed && airJumpsRemaining > 0 {
             airJumpsRemaining -= 1
-            body.velocity.dy = 0
-            body.applyImpulse(CGVector(dx: 0, dy: Constants.playerJumpImpulse * 0.9 * body.mass))
+            body.velocity.dy = Constants.playerJumpImpulse * 0.92
             playSquashStretch(scaleX: 0.84, scaleY: 1.18)
             showDoubleJumpEffect()
             AudioManager.shared.playJumpSound(on: self)

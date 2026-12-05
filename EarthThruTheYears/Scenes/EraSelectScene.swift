@@ -7,12 +7,12 @@ class EraSelectScene: SKScene, ResponsiveScene {
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
-        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 1120, height: 690))
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 1250, height: 690))
     }
 
     func updateLayout(for view: SKView) {
         if let root = menuRoot {
-            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 1120, height: 690), in: view)
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 1250, height: 690), in: view)
         }
     }
 

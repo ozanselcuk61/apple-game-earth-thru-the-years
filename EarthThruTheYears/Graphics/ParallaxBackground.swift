@@ -5,12 +5,13 @@ class ParallaxBackground {
     private struct WrappingLayer {
         let nodeA: SKNode
         let nodeB: SKNode
-        let tileWidth: CGFloat
+        var tileWidth: CGFloat
         let speed: CGFloat
     }
 
     private var wrappingLayers: [WrappingLayer] = []
-    private let sceneSize: CGSize
+    private var skySprites: [SKSpriteNode] = []
+    private var sceneSize: CGSize
 
     init(scene: SKScene, era: Era) {
         self.sceneSize = scene.size
@@ -19,7 +20,7 @@ class ParallaxBackground {
     }
 
     private func setupLayers(scene: SKScene, colors: EraColors, era: Era) {
-        // Layer 1: Seamless mirror-tiled HD panoramic era backdrop (2x sceneWidth wide)
+        // Layer 1: Seamless mirror-tiled HD panoramic era backdrop (32:9 aspect ratio)
         let bgName: String
         switch era {
         case .triassic: bgName = "bg_triassic"
@@ -27,17 +28,18 @@ class ParallaxBackground {
         case .cretaceous: bgName = "bg_cretaceous"
         }
 
-        let panoWidth = sceneSize.width * 2.0
-        let skyA = makeBackgroundSprite(named: bgName, width: panoWidth, fallbackColor: colors.skyBottom)
-        let skyB = makeBackgroundSprite(named: bgName, width: panoWidth, fallbackColor: colors.skyBottom)
+        let panoWidth = Swift.max(sceneSize.width * 2.0, sceneSize.height * (32.0 / 9.0))
+        let skyA = makeBackgroundSprite(named: bgName, width: panoWidth, height: sceneSize.height, fallbackColor: colors.skyBottom)
+        let skyB = makeBackgroundSprite(named: bgName, width: panoWidth, height: sceneSize.height, fallbackColor: colors.skyBottom)
         skyA.zPosition = Constants.ZPosition.background
         skyB.zPosition = Constants.ZPosition.background
         scene.addChild(skyA)
         scene.addChild(skyB)
+        skySprites = [skyA, skyB]
         wrappingLayers.append(WrappingLayer(nodeA: skyA, nodeB: skyB, tileWidth: panoWidth, speed: 0.20))
 
         // Layer 2: Animated era-specific ambient particles (pollen, fireflies, volcanic embers)
-        let atmoWidth = sceneSize.width
+        let atmoWidth = Swift.max(sceneSize.width, 1334.0)
         let atmoA = createAtmosphereLayer(era: era, width: atmoWidth)
         let atmoB = createAtmosphereLayer(era: era, width: atmoWidth)
         atmoA.zPosition = Constants.ZPosition.backgroundLayer3
@@ -47,10 +49,21 @@ class ParallaxBackground {
         wrappingLayers.append(WrappingLayer(nodeA: atmoA, nodeB: atmoB, tileWidth: atmoWidth, speed: 0.42))
     }
 
-    private func makeBackgroundSprite(named name: String, width: CGFloat, fallbackColor: SKColor) -> SKNode {
+    func updateSceneSize(_ newSize: CGSize) {
+        self.sceneSize = newSize
+        let panoWidth = Swift.max(newSize.width * 2.0, newSize.height * (32.0 / 9.0))
+        for sprite in skySprites {
+            sprite.size = CGSize(width: panoWidth + 2, height: newSize.height)
+        }
+        if !wrappingLayers.isEmpty {
+            wrappingLayers[0].tileWidth = panoWidth
+        }
+    }
+
+    private func makeBackgroundSprite(named name: String, width: CGFloat, height: CGFloat, fallbackColor: SKColor) -> SKSpriteNode {
         let texture = NodeFactory.hdTexture(named: name)
         let sprite = SKSpriteNode(texture: texture)
-        sprite.size = CGSize(width: width + 2, height: sceneSize.height)
+        sprite.size = CGSize(width: width + 2, height: height)
         sprite.anchorPoint = CGPoint(x: 0, y: 0)
         sprite.position = .zero
         if texture.size() == .zero {

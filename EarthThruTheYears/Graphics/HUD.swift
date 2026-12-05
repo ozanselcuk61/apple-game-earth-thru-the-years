@@ -153,14 +153,14 @@ class HUD: SKNode {
 
     func updateLayout(_ layout: ViewportLayout) {
         // Scale HUD cleanly if screen is narrow (e.g., iPhone Portrait) so pills never overlap or clip
-        let hudScale = (layout.safeWidth / 760.0).clamped(to: 0.48...1.0)
+        let hudScale = (layout.safeWidth / 760.0).clamped(to: 0.45...1.0)
         leftCluster.setScale(hudScale)
         centerCluster.setScale(hudScale)
         rightCluster.setScale(hudScale)
 
-        let topY = layout.safeTop - 24 * hudScale
+        let topY = layout.safeTop - 28 * hudScale
         leftCluster.position = CGPoint(x: layout.safeLeft, y: topY)
-        centerCluster.position = CGPoint(x: 0, y: topY)
+        centerCluster.position = CGPoint(x: layout.safeCenterX, y: topY)
         rightCluster.position = CGPoint(x: layout.safeRight, y: topY)
     }
 

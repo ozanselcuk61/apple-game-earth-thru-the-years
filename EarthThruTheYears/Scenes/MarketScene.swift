@@ -30,7 +30,7 @@ class MarketScene: SKScene, ResponsiveScene {
 
     func updateLayout(for view: SKView) {
         if let root = menuRoot {
-            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 960, height: 680), in: view)
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 1250, height: 680), in: view)
         }
     }
 
@@ -183,7 +183,7 @@ class MarketScene: SKScene, ResponsiveScene {
         backButton.zPosition = 10
         addChild(backButton)
 
-        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 960, height: 680))
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 1250, height: 680))
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

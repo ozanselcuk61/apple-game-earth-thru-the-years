@@ -7,7 +7,7 @@ enum Constants {
     // Physics
     static let gravity: CGFloat = -16.0
     static let playerMoveSpeed: CGFloat = 400.0
-    static let playerJumpImpulse: CGFloat = 920.0
+    static let playerJumpImpulse: CGFloat = 980.0
     static let maxPlayerVelocityY: CGFloat = 1200.0
 
     // Gameplay
@@ -49,7 +49,7 @@ enum Constants {
     static let fontNameRegular = "AvenirNext-Regular"
 }
 
-/// Computes the exact visible & safe-area bounds in scene coordinates for any iPhone/iPad aspect ratio and orientation.
+/// Computes exact scene dimensions and safe-area bounds so nothing is ever cropped on any iPhone/iPad or orientation.
 @MainActor
 struct ViewportLayout {
     let visibleWidth: CGFloat
@@ -61,31 +61,62 @@ struct ViewportLayout {
 
     var safeWidth: CGFloat { Swift.max(100, safeRight - safeLeft) }
     var safeHeight: CGFloat { Swift.max(100, safeTop - safeBottom) }
+    var safeCenterX: CGFloat { (safeLeft + safeRight) / 2 }
+    var safeCenterY: CGFloat { (safeTop + safeBottom) / 2 }
 
-    static func compute(for view: SKView?, sceneSize: CGSize) -> ViewportLayout {
+    /// Returns a logical scene size matching the view's exact aspect ratio (zero cropping with .aspectFit).
+    static func sceneSize(for view: SKView?) -> CGSize {
+        guard let view = view, view.bounds.width > 0, view.bounds.height > 0 else {
+            return Constants.sceneSize
+        }
+        let aspect = view.bounds.width / view.bounds.height
+        if aspect >= 1.0 {
+            return CGSize(width: 750.0 * aspect, height: 750.0)
+        } else {
+            return CGSize(width: 700.0, height: 700.0 / aspect)
+        }
+    }
+
+    static func compute(for view: SKView?, sceneSize: CGSize, scaleMode: SKSceneScaleMode = .aspectFit) -> ViewportLayout {
         guard let view = view, view.bounds.width > 0, view.bounds.height > 0 else {
             return ViewportLayout(
                 visibleWidth: sceneSize.width,
                 visibleHeight: sceneSize.height,
-                safeLeft: -sceneSize.width / 2 + 24,
-                safeRight: sceneSize.width / 2 - 24,
-                safeTop: sceneSize.height / 2 - 24,
-                safeBottom: -sceneSize.height / 2 + 24
+                safeLeft: -sceneSize.width / 2 + 20,
+                safeRight: sceneSize.width / 2 - 20,
+                safeTop: sceneSize.height / 2 - 20,
+                safeBottom: -sceneSize.height / 2 + 20
             )
         }
 
         let vw = view.bounds.width
         let vh = view.bounds.height
-        let scale = Swift.max(vw / sceneSize.width, vh / sceneSize.height)
-        let visW = vw / scale
-        let visH = vh / scale
+        let scale: CGFloat
+        if scaleMode == .aspectFill {
+            scale = Swift.max(vw / sceneSize.width, vh / sceneSize.height)
+        } else {
+            scale = Swift.min(vw / sceneSize.width, vh / sceneSize.height)
+        }
 
         let insets = view.safeAreaInsets
-        let pad: CGFloat = 16
-        let left = -visW / 2 + insets.left / scale + pad
-        let right = visW / 2 - insets.right / scale - pad
-        let top = visH / 2 - insets.top / scale - pad
-        let bottom = -visH / 2 + insets.bottom / scale + pad
+        let pad: CGFloat = 20
+
+        // Map UIKit safe-area edges into camera-centered scene coordinates and clamp inside scene bounds
+        let rawLeft = (insets.left - vw / 2) / scale
+        let rawRight = (vw / 2 - insets.right) / scale
+        let rawTop = (vh / 2 - insets.top) / scale
+        let rawBottom = (insets.bottom - vh / 2) / scale
+
+        let halfW = sceneSize.width / 2
+        let halfH = sceneSize.height / 2
+
+        let visW = Swift.min(sceneSize.width, vw / scale)
+        let visH = Swift.min(sceneSize.height, vh / scale)
+
+        let left = Swift.max(-halfW, rawLeft) + pad
+        let right = Swift.min(halfW, rawRight) - pad
+        let top = Swift.min(halfH, rawTop) - pad
+        let bottom = Swift.max(-halfH, rawBottom) + pad
 
         return ViewportLayout(
             visibleWidth: visW,

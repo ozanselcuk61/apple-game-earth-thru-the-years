@@ -4,7 +4,7 @@ import SpriteKit
 class CameraManager {
     let cameraNode: SKCameraNode
     private var levelWidth: CGFloat = 0
-    private let sceneSize: CGSize
+    private var sceneSize: CGSize
 
     init(scene: SKScene, levelWidth: CGFloat) {
         self.cameraNode = SKCameraNode()
@@ -15,6 +15,11 @@ class CameraManager {
 
         // Start camera at the left edge
         cameraNode.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
+    }
+
+    func updateSceneSize(_ newSize: CGSize) {
+        self.sceneSize = newSize
+        cameraNode.position.y = newSize.height / 2
     }
 
     func update(playerPosition: CGPoint, deltaTime: TimeInterval = 1.0 / 60.0) {

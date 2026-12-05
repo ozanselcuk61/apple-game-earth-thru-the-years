@@ -134,13 +134,16 @@ class TouchControlManager: SKNode {
 
     // MARK: - Responsive Safe-Area Positioning
 
+    private var splitX: CGFloat = 0
+
     func updateLayout(_ layout: ViewportLayout) {
-        let ctrlScale = (layout.safeWidth / 640.0).clamped(to: 0.62...1.0)
+        splitX = layout.safeCenterX
+        let ctrlScale = (layout.safeWidth / 760.0).clamped(to: 0.62...1.0)
         leftGroup.setScale(ctrlScale)
         rightGroup.setScale(ctrlScale)
 
-        let marginX: CGFloat = 14 * ctrlScale
-        let bottomY = layout.safeBottom + 62 * ctrlScale
+        let marginX: CGFloat = 16 * ctrlScale
+        let bottomY = layout.safeBottom + 64 * ctrlScale
 
         leftGroup.position = CGPoint(x: layout.safeLeft + dirButtonRadius * ctrlScale + marginX,
                                      y: bottomY)
@@ -153,10 +156,10 @@ class TouchControlManager: SKNode {
     func handleTouchBegan(_ touch: UITouch, in node: SKNode) {
         let location = touch.location(in: self)
 
-        if location.x < 0 && moveTouch == nil {
+        if location.x < splitX && moveTouch == nil {
             moveTouch = touch
             updateDirectionFromTouch(touch)
-        } else if location.x >= 0 && jumpTouch == nil {
+        } else if location.x >= splitX && jumpTouch == nil {
             jumpTouch = touch
             inputState.jumpPressed = true
             inputState.jumpJustPressed = true

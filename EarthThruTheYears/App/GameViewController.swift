@@ -17,10 +17,6 @@ class GameViewController: UIViewController {
         skView.showsFPS = true
         skView.showsNodeCount = true
         #endif
-
-        let scene = MainMenuScene(size: Constants.sceneSize)
-        scene.scaleMode = .aspectFill
-        skView.presentScene(scene)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -31,7 +27,15 @@ class GameViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        notifySceneLayout()
+        guard let skView = view as? SKView, skView.bounds.width > 0, skView.bounds.height > 0 else { return }
+
+        if skView.scene == nil {
+            let scene = MainMenuScene(size: Constants.sceneSize)
+            scene.scaleMode = .aspectFill
+            skView.presentScene(scene)
+        } else {
+            notifySceneLayout()
+        }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -41,8 +45,25 @@ class GameViewController: UIViewController {
 
     private func notifySceneLayout() {
         guard let skView = view as? SKView,
-              let responsive = skView.scene as? ResponsiveScene else { return }
-        responsive.updateLayout(for: skView)
+              skView.bounds.width > 0, skView.bounds.height > 0,
+              let currentScene = skView.scene else { return }
+
+        if currentScene is GameScene {
+            let targetSize = ViewportLayout.sceneSize(for: skView)
+            if currentScene.size != targetSize {
+                currentScene.size = targetSize
+            }
+            currentScene.scaleMode = .aspectFit
+        } else {
+            if currentScene.size != Constants.sceneSize {
+                currentScene.size = Constants.sceneSize
+            }
+            currentScene.scaleMode = .aspectFill
+        }
+
+        if let responsive = currentScene as? ResponsiveScene {
+            responsive.updateLayout(for: skView)
+        }
     }
 
     override var canBecomeFirstResponder: Bool {
