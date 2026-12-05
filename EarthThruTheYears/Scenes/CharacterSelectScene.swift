@@ -1,15 +1,23 @@
 import SpriteKit
 
-class CharacterSelectScene: SKScene {
+class CharacterSelectScene: SKScene, ResponsiveScene {
 
     private var selectedType: CharacterType = GameManager.shared.selectedCharacter
     private var boyPreview: SKNode?
     private var girlPreview: SKNode?
     private var selectionIndicator: SKShapeNode?
+    private var menuRoot: SKNode?
 
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+        menuRoot = setupResponsiveMenuRoot()
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, in: view)
+        }
     }
 
     private func setupUI() {

@@ -1,6 +1,8 @@
 import SpriteKit
 
-class MarketScene: SKScene {
+class MarketScene: SKScene, ResponsiveScene {
+
+    private var menuRoot: SKNode?
 
     private struct MarketItem {
         let id: String
@@ -24,6 +26,12 @@ class MarketScene: SKScene {
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 960, height: 680), in: view)
+        }
     }
 
     private func setupUI() {
@@ -174,6 +182,8 @@ class MarketScene: SKScene {
         backButton.name = "backButton"
         backButton.zPosition = 10
         addChild(backButton)
+
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 960, height: 680))
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

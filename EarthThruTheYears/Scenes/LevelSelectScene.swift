@@ -1,8 +1,9 @@
 import SpriteKit
 
-class LevelSelectScene: SKScene {
+class LevelSelectScene: SKScene, ResponsiveScene {
 
     private let era: Era
+    private var menuRoot: SKNode?
 
     override init(size: CGSize) {
         self.era = GameManager.shared.currentEra
@@ -16,6 +17,13 @@ class LevelSelectScene: SKScene {
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+        menuRoot = setupResponsiveMenuRoot()
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, in: view)
+        }
     }
 
     private func setupUI() {

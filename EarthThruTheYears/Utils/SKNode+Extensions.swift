@@ -25,4 +25,36 @@ extension SKScene {
         let transition = SKTransition.fade(withDuration: duration)
         view?.presentScene(scene, transition: transition)
     }
+
+    /// Wraps all non-backdrop children into a centered responsive container and scales it to fit any device/orientation.
+    func setupResponsiveMenuRoot(designSize: CGSize = CGSize(width: 1220, height: 690)) -> SKNode {
+        if let existing = childNode(withName: "responsiveMenuRoot") {
+            return existing
+        }
+        let menuRoot = SKNode()
+        menuRoot.name = "responsiveMenuRoot"
+        menuRoot.position = CGPoint(x: size.width / 2, y: size.height / 2)
+
+        let shiftNode = SKNode()
+        shiftNode.position = CGPoint(x: -size.width / 2, y: -size.height / 2)
+        menuRoot.addChild(shiftNode)
+
+        let childrenToWrap = children.filter { $0.zPosition > -40 }
+        for child in childrenToWrap {
+            child.removeFromParent()
+            shiftNode.addChild(child)
+        }
+        addChild(menuRoot)
+        applyResponsiveMenuScale(to: menuRoot, designSize: designSize, in: view)
+        return menuRoot
+    }
+
+    func applyResponsiveMenuScale(to menuRoot: SKNode, designSize: CGSize = CGSize(width: 1220, height: 690), in view: SKView?) {
+        let layout = ViewportLayout.compute(for: view, sceneSize: size)
+        let scaleX = layout.safeWidth / designSize.width
+        let scaleY = layout.safeHeight / designSize.height
+        let scale = Swift.min(1.0, Swift.min(scaleX, scaleY))
+        menuRoot.setScale(scale)
+        menuRoot.position = CGPoint(x: size.width / 2, y: size.height / 2)
+    }
 }

@@ -1,13 +1,20 @@
 import SpriteKit
 
-class OptionsScene: SKScene {
+class OptionsScene: SKScene, ResponsiveScene {
 
     private var soundToggle: SKNode?
     private var musicToggle: SKNode?
+    private var menuRoot: SKNode?
 
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, in: view)
+        }
     }
 
     private func setupUI() {
@@ -69,6 +76,8 @@ class OptionsScene: SKScene {
         backButton.name = "backButton"
         backButton.zPosition = 10
         addChild(backButton)
+
+        menuRoot = setupResponsiveMenuRoot()
     }
 
     private func createToggleRow(label: String, isOn: Bool, yPos: CGFloat, name: String) -> SKNode {

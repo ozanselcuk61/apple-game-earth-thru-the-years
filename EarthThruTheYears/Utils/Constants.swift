@@ -7,8 +7,8 @@ enum Constants {
     // Physics
     static let gravity: CGFloat = -16.0
     static let playerMoveSpeed: CGFloat = 400.0
-    static let playerJumpImpulse: CGFloat = 750.0
-    static let maxPlayerVelocityY: CGFloat = 1000.0
+    static let playerJumpImpulse: CGFloat = 920.0
+    static let maxPlayerVelocityY: CGFloat = 1200.0
 
     // Gameplay
     static let startingLives = 3
@@ -47,4 +47,56 @@ enum Constants {
     // Font
     static let fontName = "AvenirNext-Bold"
     static let fontNameRegular = "AvenirNext-Regular"
+}
+
+/// Computes the exact visible & safe-area bounds in scene coordinates for any iPhone/iPad aspect ratio and orientation.
+struct ViewportLayout {
+    let visibleWidth: CGFloat
+    let visibleHeight: CGFloat
+    let safeLeft: CGFloat
+    let safeRight: CGFloat
+    let safeTop: CGFloat
+    let safeBottom: CGFloat
+
+    var safeWidth: CGFloat { Swift.max(100, safeRight - safeLeft) }
+    var safeHeight: CGFloat { Swift.max(100, safeTop - safeBottom) }
+
+    static func compute(for view: SKView?, sceneSize: CGSize) -> ViewportLayout {
+        guard let view = view, view.bounds.width > 0, view.bounds.height > 0 else {
+            return ViewportLayout(
+                visibleWidth: sceneSize.width,
+                visibleHeight: sceneSize.height,
+                safeLeft: -sceneSize.width / 2 + 24,
+                safeRight: sceneSize.width / 2 - 24,
+                safeTop: sceneSize.height / 2 - 24,
+                safeBottom: -sceneSize.height / 2 + 24
+            )
+        }
+
+        let vw = view.bounds.width
+        let vh = view.bounds.height
+        let scale = Swift.max(vw / sceneSize.width, vh / sceneSize.height)
+        let visW = vw / scale
+        let visH = vh / scale
+
+        let insets = view.safeAreaInsets
+        let pad: CGFloat = 16
+        let left = -visW / 2 + insets.left / scale + pad
+        let right = visW / 2 - insets.right / scale - pad
+        let top = visH / 2 - insets.top / scale - pad
+        let bottom = -visH / 2 + insets.bottom / scale + pad
+
+        return ViewportLayout(
+            visibleWidth: visW,
+            visibleHeight: visH,
+            safeLeft: left,
+            safeRight: right,
+            safeTop: top,
+            safeBottom: bottom
+        )
+    }
+}
+
+protocol ResponsiveScene: AnyObject {
+    func updateLayout(for view: SKView)
 }

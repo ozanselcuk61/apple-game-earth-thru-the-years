@@ -1,10 +1,19 @@
 import SpriteKit
 
-class EraSelectScene: SKScene {
+class EraSelectScene: SKScene, ResponsiveScene {
+
+    private var menuRoot: SKNode?
 
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 1120, height: 690))
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 1120, height: 690), in: view)
+        }
     }
 
     private func setupUI() {

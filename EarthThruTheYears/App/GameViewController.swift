@@ -26,6 +26,23 @@ class GameViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        notifySceneLayout()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        notifySceneLayout()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        notifySceneLayout()
+    }
+
+    private func notifySceneLayout() {
+        guard let skView = view as? SKView,
+              let responsive = skView.scene as? ResponsiveScene else { return }
+        responsive.updateLayout(for: skView)
     }
 
     override var canBecomeFirstResponder: Bool {
@@ -33,7 +50,10 @@ class GameViewController: UIViewController {
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        return .landscape
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            return .all
+        }
+        return .allButUpsideDown
     }
 
     override var prefersStatusBarHidden: Bool {

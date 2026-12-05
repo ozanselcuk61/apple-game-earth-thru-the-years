@@ -1,10 +1,11 @@
 import SpriteKit
 
-class LevelCompleteScene: SKScene {
+class LevelCompleteScene: SKScene, ResponsiveScene {
 
     private let goldCollected: Int
     private let minimumGold: Int
     private let totalCoins: Int
+    private var menuRoot: SKNode?
 
     init(size: CGSize, goldCollected: Int, minimumGold: Int, totalCoins: Int? = nil) {
         self.goldCollected = goldCollected
@@ -22,6 +23,13 @@ class LevelCompleteScene: SKScene {
     override func didMove(to view: SKView) {
         backgroundColor = ColorPalette.menuBackground
         setupUI()
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 640, height: 580))
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 640, height: 580), in: view)
+        }
     }
 
     private func setupUI() {

@@ -4,20 +4,24 @@ class TouchControlManager: SKNode {
 
     private(set) var inputState = InputState()
 
-    private let dpadNode: SKNode
-    private let dpadBg: SKShapeNode
-    private let jumpButton: SKShapeNode
-    private let dpadRadius: CGFloat = 78
-    private let jumpRadius: CGFloat = 58
+    private let leftGroup = SKNode()
+    private let rightGroup = SKNode()
 
-    private var dpadTouch: UITouch?
+    private let leftButton: SKShapeNode
+    private let rightButton: SKShapeNode
+    private let jumpButton: SKShapeNode
+
+    private let dirButtonRadius: CGFloat = 46
+    private let dirSpacing: CGFloat = 112
+    private let jumpRadius: CGFloat = 54
+
+    private var moveTouch: UITouch?
     private var jumpTouch: UITouch?
-    private var dpadCenter: CGPoint = .zero
 
     override init() {
-        dpadNode = SKNode()
-        dpadBg = SKShapeNode(circleOfRadius: 78)
-        jumpButton = SKShapeNode(circleOfRadius: 58)
+        leftButton = SKShapeNode(circleOfRadius: 46)
+        rightButton = SKShapeNode(circleOfRadius: 46)
+        jumpButton = SKShapeNode(circleOfRadius: 54)
         super.init()
         setup()
     }
@@ -29,137 +33,205 @@ class TouchControlManager: SKNode {
     private func setup() {
         zPosition = Constants.ZPosition.hud
 
-        // Modern frosted-glass D-pad (left side)
-        dpadBg.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.45)
-        dpadBg.strokeColor = SKColor(white: 1.0, alpha: 0.32)
-        dpadBg.lineWidth = 2.5
-        dpadNode.addChild(dpadBg)
+        // Left & Right tactile directional buttons with crisp vector chevrons (no system emojis)
+        styleDirectionButton(leftButton, pointingRight: false)
+        leftButton.position = CGPoint(x: 0, y: 0)
+        leftGroup.addChild(leftButton)
 
-        let innerRing = SKShapeNode(circleOfRadius: 54)
-        innerRing.fillColor = .clear
+        styleDirectionButton(rightButton, pointingRight: true)
+        rightButton.position = CGPoint(x: dirSpacing, y: 0)
+        leftGroup.addChild(rightButton)
+
+        addChild(leftGroup)
+
+        // Tactile circular Jump button with crisp vector upward arrow
+        styleJumpButton()
+        rightGroup.addChild(jumpButton)
+        addChild(rightGroup)
+
+        // Default layout before first viewport pass
+        updateLayout(ViewportLayout.compute(for: nil, sceneSize: Constants.sceneSize))
+    }
+
+    private func styleDirectionButton(_ button: SKShapeNode, pointingRight: Bool) {
+        // Outer drop shadow ring
+        let shadow = SKShapeNode(circleOfRadius: dirButtonRadius + 2)
+        shadow.fillColor = SKColor(white: 0, alpha: 0.35)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 0, y: -3)
+        shadow.zPosition = -2
+        button.addChild(shadow)
+
+        // Frosted dark glass body
+        button.fillColor = SKColor(red: 0.06, green: 0.11, blue: 0.16, alpha: 0.62)
+        button.strokeColor = SKColor(white: 1.0, alpha: 0.45)
+        button.lineWidth = 2.5
+
+        // Subtle inner specular arc highlight
+        let innerRing = SKShapeNode(circleOfRadius: dirButtonRadius - 6)
+        innerRing.fillColor = SKColor(white: 1.0, alpha: 0.06)
         innerRing.strokeColor = SKColor(white: 1.0, alpha: 0.14)
-        innerRing.lineWidth = 1.5
-        dpadNode.addChild(innerRing)
+        innerRing.lineWidth = 1.0
+        button.addChild(innerRing)
 
-        let leftArrow = SKLabelNode(text: "◀")
-        leftArrow.fontSize = 28
-        leftArrow.fontColor = SKColor(white: 1, alpha: 0.72)
-        leftArrow.verticalAlignmentMode = .center
-        leftArrow.position = CGPoint(x: -44, y: 0)
-        dpadNode.addChild(leftArrow)
+        // Crisp custom vector chevron arrow (CGPath)
+        let arrowPath = CGMutablePath()
+        let dir: CGFloat = pointingRight ? 1.0 : -1.0
+        arrowPath.move(to: CGPoint(x: -7 * dir, y: 15))
+        arrowPath.addLine(to: CGPoint(x: 9 * dir, y: 0))
+        arrowPath.addLine(to: CGPoint(x: -7 * dir, y: -15))
 
-        let rightArrow = SKLabelNode(text: "▶")
-        rightArrow.fontSize = 28
-        rightArrow.fontColor = SKColor(white: 1, alpha: 0.72)
-        rightArrow.verticalAlignmentMode = .center
-        rightArrow.position = CGPoint(x: 44, y: 0)
-        dpadNode.addChild(rightArrow)
+        let chevron = SKShapeNode(path: arrowPath)
+        chevron.strokeColor = .white
+        chevron.lineWidth = 5.0
+        chevron.lineCap = .round
+        chevron.lineJoin = .round
+        chevron.fillColor = .clear
+        chevron.name = "arrow"
+        button.addChild(chevron)
+    }
 
-        let indicator = SKShapeNode(circleOfRadius: 24)
-        indicator.fillColor = SKColor(white: 1.0, alpha: 0.35)
-        indicator.strokeColor = SKColor(white: 1.0, alpha: 0.65)
-        indicator.lineWidth = 2
-        indicator.name = "indicator"
-        dpadNode.addChild(indicator)
+    private func styleJumpButton() {
+        let shadow = SKShapeNode(circleOfRadius: jumpRadius + 2)
+        shadow.fillColor = SKColor(white: 0, alpha: 0.38)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 0, y: -3)
+        shadow.zPosition = -2
+        jumpButton.addChild(shadow)
 
-        dpadNode.position = CGPoint(x: -485, y: -185)
-        dpadCenter = dpadNode.position
-        addChild(dpadNode)
+        jumpButton.fillColor = SKColor(red: 0.10, green: 0.62, blue: 0.42, alpha: 0.72)
+        jumpButton.strokeColor = SKColor(red: 0.55, green: 0.98, blue: 0.80, alpha: 0.9)
+        jumpButton.lineWidth = 3.0
 
-        // Modern glossy emerald-cyan jump button (right side)
-        jumpButton.fillColor = SKColor(red: 0.14, green: 0.68, blue: 0.48, alpha: 0.55)
-        jumpButton.strokeColor = SKColor(red: 0.55, green: 0.96, blue: 0.80, alpha: 0.85)
-        jumpButton.lineWidth = 3
+        let innerRing = SKShapeNode(circleOfRadius: jumpRadius - 7)
+        innerRing.fillColor = SKColor(white: 1.0, alpha: 0.08)
+        innerRing.strokeColor = SKColor(white: 1.0, alpha: 0.18)
+        innerRing.lineWidth = 1.0
+        jumpButton.addChild(innerRing)
 
-        let jumpGlow = SKShapeNode(circleOfRadius: 46)
-        jumpGlow.fillColor = SKColor(white: 1.0, alpha: 0.10)
-        jumpGlow.strokeColor = .clear
-        jumpButton.addChild(jumpGlow)
+        // Crisp custom vector upward arrow (CGPath)
+        let upPath = CGMutablePath()
+        upPath.move(to: CGPoint(x: -14, y: 4))
+        upPath.addLine(to: CGPoint(x: 0, y: 19))
+        upPath.addLine(to: CGPoint(x: 14, y: 4))
 
-        let jumpArrow = SKLabelNode(text: "▲")
-        jumpArrow.fontSize = 22
-        jumpArrow.fontColor = SKColor(white: 1, alpha: 0.92)
-        jumpArrow.verticalAlignmentMode = .center
-        jumpArrow.position = CGPoint(x: 0, y: 14)
-        jumpButton.addChild(jumpArrow)
+        let upChevron = SKShapeNode(path: upPath)
+        upChevron.strokeColor = .white
+        upChevron.lineWidth = 5.0
+        upChevron.lineCap = .round
+        upChevron.lineJoin = .round
+        upChevron.fillColor = .clear
+        jumpButton.addChild(upChevron)
 
         let jumpLabel = SKLabelNode(text: "ZIPLA")
         jumpLabel.fontName = Constants.fontName
-        jumpLabel.fontSize = 17
-        jumpLabel.fontColor = SKColor(white: 1, alpha: 0.95)
+        jumpLabel.fontSize = 15
+        jumpLabel.fontColor = .white
         jumpLabel.verticalAlignmentMode = .center
-        jumpLabel.position = CGPoint(x: 0, y: -14)
+        jumpLabel.position = CGPoint(x: 0, y: -16)
         jumpButton.addChild(jumpLabel)
-
-        jumpButton.position = CGPoint(x: 485, y: -185)
-        addChild(jumpButton)
     }
 
-    // MARK: - Called by GameScene
+    // MARK: - Responsive Safe-Area Positioning
+
+    func updateLayout(_ layout: ViewportLayout) {
+        let ctrlScale = (layout.safeWidth / 640.0).clamped(to: 0.62...1.0)
+        leftGroup.setScale(ctrlScale)
+        rightGroup.setScale(ctrlScale)
+
+        let marginX: CGFloat = 14 * ctrlScale
+        let bottomY = layout.safeBottom + 62 * ctrlScale
+
+        leftGroup.position = CGPoint(x: layout.safeLeft + dirButtonRadius * ctrlScale + marginX,
+                                     y: bottomY)
+        rightGroup.position = CGPoint(x: layout.safeRight - jumpRadius * ctrlScale - marginX,
+                                      y: bottomY + 6 * ctrlScale)
+    }
+
+    // MARK: - Touch Handling (supports sliding thumb cleanly between Left & Right)
 
     func handleTouchBegan(_ touch: UITouch, in node: SKNode) {
         let location = touch.location(in: self)
 
-        if location.x < 0 && dpadTouch == nil {
-            dpadTouch = touch
-            updateDpadFromLocation(location)
+        if location.x < 0 && moveTouch == nil {
+            moveTouch = touch
+            updateDirectionFromTouch(touch)
         } else if location.x >= 0 && jumpTouch == nil {
             jumpTouch = touch
             inputState.jumpPressed = true
             inputState.jumpJustPressed = true
-            jumpButton.fillColor = SKColor(red: 0.25, green: 0.86, blue: 0.62, alpha: 0.82)
-            jumpButton.setScale(0.94)
+            setJumpVisual(pressed: true)
         }
     }
 
     func handleTouchMoved(_ touch: UITouch, in node: SKNode) {
-        if touch === dpadTouch {
-            let location = touch.location(in: self)
-            updateDpadFromLocation(location)
+        if touch === moveTouch {
+            updateDirectionFromTouch(touch)
         }
     }
 
     func handleTouchEnded(_ touch: UITouch) {
-        if touch === dpadTouch {
-            dpadTouch = nil
+        if touch === moveTouch {
+            moveTouch = nil
             inputState.horizontalDirection = 0
-            if let indicator = dpadNode.childNode(withName: "indicator") {
-                indicator.position = .zero
-            }
+            setDirectionVisuals(direction: 0)
         }
         if touch === jumpTouch {
             jumpTouch = nil
             inputState.jumpPressed = false
-            jumpButton.fillColor = SKColor(red: 0.14, green: 0.68, blue: 0.48, alpha: 0.55)
-            jumpButton.setScale(1.0)
+            setJumpVisual(pressed: false)
         }
     }
 
     func resetTouches() {
-        dpadTouch = nil
+        moveTouch = nil
         jumpTouch = nil
         inputState.reset()
-        if let indicator = dpadNode.childNode(withName: "indicator") {
-            indicator.position = .zero
-        }
-        jumpButton.fillColor = SKColor(red: 0.14, green: 0.68, blue: 0.48, alpha: 0.55)
-        jumpButton.setScale(1.0)
+        setDirectionVisuals(direction: 0)
+        setJumpVisual(pressed: false)
     }
 
-    private func updateDpadFromLocation(_ location: CGPoint) {
-        let dx = location.x - dpadCenter.x
-        let distance = abs(dx)
+    private func updateDirectionFromTouch(_ touch: UITouch) {
+        let local = touch.location(in: leftGroup)
+        let midpoint = dirSpacing / 2.0
 
-        if distance > 10 {
-            inputState.horizontalDirection = (dx / dpadRadius).clamped(to: -1...1)
+        if local.x < midpoint - 6 {
+            inputState.horizontalDirection = -1.0
+            setDirectionVisuals(direction: -1)
+        } else if local.x > midpoint + 6 {
+            inputState.horizontalDirection = 1.0
+            setDirectionVisuals(direction: 1)
         } else {
-            inputState.horizontalDirection = 0
+            // Very narrow deadzone right between the two buttons
+            let dir: CGFloat = local.x < midpoint ? -1.0 : 1.0
+            inputState.horizontalDirection = dir
+            setDirectionVisuals(direction: dir)
         }
+    }
 
-        if let indicator = dpadNode.childNode(withName: "indicator") {
-            let clampedX = dx.clamped(to: -(dpadRadius - 22)...(dpadRadius - 22))
-            indicator.position = CGPoint(x: clampedX, y: 0)
-        }
+    private func setDirectionVisuals(direction: CGFloat) {
+        let normalFill = SKColor(red: 0.06, green: 0.11, blue: 0.16, alpha: 0.62)
+        let activeFill = SKColor(red: 0.16, green: 0.56, blue: 0.85, alpha: 0.82)
+        let normalStroke = SKColor(white: 1.0, alpha: 0.45)
+        let activeStroke = ColorPalette.goldColor
+
+        let leftActive = direction < -0.1
+        let rightActive = direction > 0.1
+
+        leftButton.fillColor = leftActive ? activeFill : normalFill
+        leftButton.strokeColor = leftActive ? activeStroke : normalStroke
+        leftButton.setScale(leftActive ? 0.90 : 1.0)
+
+        rightButton.fillColor = rightActive ? activeFill : normalFill
+        rightButton.strokeColor = rightActive ? activeStroke : normalStroke
+        rightButton.setScale(rightActive ? 0.90 : 1.0)
+    }
+
+    private func setJumpVisual(pressed: Bool) {
+        jumpButton.fillColor = pressed
+            ? SKColor(red: 0.22, green: 0.86, blue: 0.58, alpha: 0.92)
+            : SKColor(red: 0.10, green: 0.62, blue: 0.42, alpha: 0.72)
+        jumpButton.setScale(pressed ? 0.90 : 1.0)
     }
 
     func postUpdate() {

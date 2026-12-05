@@ -2,6 +2,10 @@ import SpriteKit
 
 class HUD: SKNode {
 
+    private let leftCluster = SKNode()
+    private let centerCluster = SKNode()
+    private let rightCluster = SKNode()
+
     private let livesLabel = SKLabelNode()
     private let goldLabel = SKLabelNode()
     private let levelLabel = SKLabelNode()
@@ -11,7 +15,7 @@ class HUD: SKNode {
     private let progressFill: SKCropNode
     private let progressFillBar: SKSpriteNode
 
-    private let barWidth: CGFloat = 210
+    private let barWidth: CGFloat = 200
     private let barHeight: CGFloat = 10
 
     override init() {
@@ -30,61 +34,86 @@ class HUD: SKNode {
     private func setup() {
         zPosition = Constants.ZPosition.hud
 
-        let glassFill = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
-        let glassStroke = SKColor(white: 1.0, alpha: 0.22)
+        let glassFill = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.74)
+        let glassStroke = SKColor(white: 1.0, alpha: 0.24)
 
-        // Gold pill (top left, next to pause button)
-        let goldPill = SKShapeNode(rectOf: CGSize(width: 122, height: 42), cornerRadius: 21)
+        // --- LEFT CLUSTER (Pause button + Gold pill + Buff icons) ---
+        addChild(leftCluster)
+
+        let pauseButton = SKShapeNode(rectOf: CGSize(width: 44, height: 40), cornerRadius: 14)
+        pauseButton.fillColor = glassFill
+        pauseButton.strokeColor = SKColor(white: 1.0, alpha: 0.30)
+        pauseButton.lineWidth = 1.5
+        pauseButton.position = CGPoint(x: 22, y: 0)
+        pauseButton.name = "pauseButton"
+        leftCluster.addChild(pauseButton)
+
+        // Crisp vector pause bars (no emoji)
+        let bar1 = SKShapeNode(rectOf: CGSize(width: 5, height: 16), cornerRadius: 2)
+        bar1.fillColor = .white
+        bar1.strokeColor = .clear
+        bar1.position = CGPoint(x: -5, y: 0)
+        bar1.name = "pauseButton"
+        pauseButton.addChild(bar1)
+
+        let bar2 = SKShapeNode(rectOf: CGSize(width: 5, height: 16), cornerRadius: 2)
+        bar2.fillColor = .white
+        bar2.strokeColor = .clear
+        bar2.position = CGPoint(x: 5, y: 0)
+        bar2.name = "pauseButton"
+        pauseButton.addChild(bar2)
+
+        let goldPill = SKShapeNode(rectOf: CGSize(width: 112, height: 40), cornerRadius: 20)
         goldPill.fillColor = glassFill
-        goldPill.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.6)
+        goldPill.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.65)
         goldPill.lineWidth = 1.5
-        goldPill.position = CGPoint(x: -492, y: 292)
-        addChild(goldPill)
+        goldPill.position = CGPoint(x: 110, y: 0)
+        leftCluster.addChild(goldPill)
 
         let coinIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "coin"))
-        coinIcon.size = CGSize(width: 28, height: 28)
-        coinIcon.position = CGPoint(x: -530, y: 292)
-        addChild(coinIcon)
+        coinIcon.size = CGSize(width: 26, height: 26)
+        coinIcon.position = CGPoint(x: 74, y: 0)
+        leftCluster.addChild(coinIcon)
 
         goldLabel.fontName = Constants.fontName
-        goldLabel.fontSize = 20
+        goldLabel.fontSize = 19
         goldLabel.fontColor = ColorPalette.goldColor
         goldLabel.horizontalAlignmentMode = .left
         goldLabel.verticalAlignmentMode = .center
-        goldLabel.position = CGPoint(x: -508, y: 292)
-        addChild(goldLabel)
+        goldLabel.position = CGPoint(x: 94, y: 0)
+        leftCluster.addChild(goldLabel)
 
-        // Active buffs indicator (below gold pill)
         buffsLabel.fontName = Constants.fontNameRegular
-        buffsLabel.fontSize = 15
+        buffsLabel.fontSize = 14
         buffsLabel.fontColor = ColorPalette.goldColor
         buffsLabel.horizontalAlignmentMode = .left
         buffsLabel.verticalAlignmentMode = .center
-        buffsLabel.position = CGPoint(x: -550, y: 256)
-        addChild(buffsLabel)
+        buffsLabel.position = CGPoint(x: 6, y: -32)
+        leftCluster.addChild(buffsLabel)
 
-        // Center level & progress glass pill
-        let centerPill = SKShapeNode(rectOf: CGSize(width: 260, height: 64), cornerRadius: 18)
+        // --- CENTER CLUSTER (Level title + Progress bar + Goal gold) ---
+        addChild(centerCluster)
+
+        let centerPill = SKShapeNode(rectOf: CGSize(width: 246, height: 60), cornerRadius: 18)
         centerPill.fillColor = glassFill
         centerPill.strokeColor = glassStroke
         centerPill.lineWidth = 1.5
-        centerPill.position = CGPoint(x: 0, y: 278)
-        addChild(centerPill)
+        centerPill.position = CGPoint(x: 0, y: -8)
+        centerCluster.addChild(centerPill)
 
         levelLabel.fontName = Constants.fontName
-        levelLabel.fontSize = 17
+        levelLabel.fontSize = 16
         levelLabel.fontColor = .white
         levelLabel.horizontalAlignmentMode = .center
         levelLabel.verticalAlignmentMode = .center
-        levelLabel.position = CGPoint(x: 0, y: 296)
-        addChild(levelLabel)
+        levelLabel.position = CGPoint(x: 0, y: 9)
+        centerCluster.addChild(levelLabel)
 
-        // Progress bar inside center pill
         progressBar.fillColor = SKColor(white: 1.0, alpha: 0.14)
         progressBar.strokeColor = SKColor(white: 1.0, alpha: 0.25)
         progressBar.lineWidth = 1
-        progressBar.position = CGPoint(x: 0, y: 276)
-        addChild(progressBar)
+        progressBar.position = CGPoint(x: 0, y: -9)
+        centerCluster.addChild(progressBar)
 
         progressFillBar.anchorPoint = CGPoint(x: 0, y: 0.5)
         progressFillBar.position = CGPoint(x: -(barWidth - 2) / 2, y: 0)
@@ -92,30 +121,47 @@ class HUD: SKNode {
 
         let maskNode = SKSpriteNode(color: .white, size: CGSize(width: barWidth - 2, height: barHeight - 2))
         progressFill.maskNode = maskNode
-        progressFill.position = CGPoint(x: 0, y: 276)
-        addChild(progressFill)
+        progressFill.position = CGPoint(x: 0, y: -9)
+        centerCluster.addChild(progressFill)
 
-        // Lives glass pill (top right)
-        let livesPill = SKShapeNode(rectOf: CGSize(width: 174, height: 42), cornerRadius: 21)
+        // --- RIGHT CLUSTER (Lives pill anchored strictly to safeRight) ---
+        addChild(rightCluster)
+
+        let livesPill = SKShapeNode(rectOf: CGSize(width: 164, height: 40), cornerRadius: 20)
         livesPill.fillColor = glassFill
-        livesPill.strokeColor = ColorPalette.heartColor.withAlphaComponent(0.55)
+        livesPill.strokeColor = ColorPalette.heartColor.withAlphaComponent(0.65)
         livesPill.lineWidth = 1.5
-        livesPill.position = CGPoint(x: 520, y: 292)
-        addChild(livesPill)
+        livesPill.position = CGPoint(x: -82, y: 0)
+        rightCluster.addChild(livesPill)
 
-        // Compact counter label (shown when lives > 5)
         livesLabel.fontName = Constants.fontName
-        livesLabel.fontSize = 20
+        livesLabel.fontSize = 19
         livesLabel.fontColor = .white
         livesLabel.horizontalAlignmentMode = .left
         livesLabel.verticalAlignmentMode = .center
-        livesLabel.position = CGPoint(x: 522, y: 292)
+        livesLabel.position = CGPoint(x: -74, y: 0)
         livesLabel.isHidden = true
-        addChild(livesLabel)
+        rightCluster.addChild(livesLabel)
 
         updateLives(Constants.startingLives)
         updateGold(0)
         updateLevel(era: .triassic, level: 1)
+        updateLayout(ViewportLayout.compute(for: nil, sceneSize: Constants.sceneSize))
+    }
+
+    // MARK: - Responsive Safe-Area Layout
+
+    func updateLayout(_ layout: ViewportLayout) {
+        // Scale HUD cleanly if screen is narrow (e.g., iPhone Portrait) so pills never overlap or clip
+        let hudScale = (layout.safeWidth / 760.0).clamped(to: 0.48...1.0)
+        leftCluster.setScale(hudScale)
+        centerCluster.setScale(hudScale)
+        rightCluster.setScale(hudScale)
+
+        let topY = layout.safeTop - 24 * hudScale
+        leftCluster.position = CGPoint(x: layout.safeLeft, y: topY)
+        centerCluster.position = CGPoint(x: 0, y: topY)
+        rightCluster.position = CGPoint(x: layout.safeRight, y: topY)
     }
 
     private var currentDisplayedLives: Int = -1
@@ -132,20 +178,20 @@ class HUD: SKNode {
 
         if safeLives <= 5 {
             livesLabel.isHidden = true
-            let rightEdge: CGFloat = 584
-            let spacing: CGFloat = 31
+            let spacing: CGFloat = 29
+            let startX: CGFloat = -22
             for i in 0..<safeLives {
                 let heart = SKSpriteNode(texture: heartTexture)
-                heart.size = CGSize(width: 26, height: 24)
-                heart.position = CGPoint(x: rightEdge - CGFloat(i) * spacing, y: 292)
-                addChild(heart)
+                heart.size = CGSize(width: 24, height: 22)
+                heart.position = CGPoint(x: startX - CGFloat(i) * spacing, y: 0)
+                rightCluster.addChild(heart)
                 heartNodes.append(heart)
             }
         } else {
             let heart = SKSpriteNode(texture: heartTexture)
-            heart.size = CGSize(width: 28, height: 26)
-            heart.position = CGPoint(x: 500, y: 292)
-            addChild(heart)
+            heart.size = CGSize(width: 26, height: 24)
+            heart.position = CGPoint(x: -96, y: 0)
+            rightCluster.addChild(heart)
             heartNodes.append(heart)
 
             livesLabel.text = "x\(safeLives)"
@@ -182,7 +228,7 @@ class HUD: SKNode {
         currentGoldReqValue = current
         currentGoldReqTarget = required
 
-        childNode(withName: "goldReq")?.removeFromParent()
+        centerCluster.childNode(withName: "goldReq")?.removeFromParent()
 
         let reqLabel = SKLabelNode(text: "Hedef Altın: \(current)/\(required)")
         reqLabel.fontName = Constants.fontName
@@ -191,9 +237,9 @@ class HUD: SKNode {
             ? SKColor(red: 0.4, green: 1.0, blue: 0.55, alpha: 1.0)
             : ColorPalette.goldColor
         reqLabel.verticalAlignmentMode = .center
-        reqLabel.position = CGPoint(x: 0, y: 258)
+        reqLabel.position = CGPoint(x: 0, y: -26)
         reqLabel.name = "goldReq"
-        addChild(reqLabel)
+        centerCluster.addChild(reqLabel)
     }
 
     func showExtraLifeAnimation() {

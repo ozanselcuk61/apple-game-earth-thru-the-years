@@ -1,7 +1,7 @@
 import UIKit
 import SpriteKit
 
-class GameScene: SKScene, SKPhysicsContactDelegate {
+class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
 
     // Core components
     private var player: PlayerCharacter!
@@ -16,6 +16,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     private let levelData: LevelData
     private var dinosaurs: [Dinosaur] = []
     private var coins: [Coin] = []
+    private var platforms: [SKNode] = []
 
     // State
     private var lastUpdateTime: TimeInterval = 0
@@ -53,10 +54,24 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         setupCamera()
         setupHUD()
         setupControls()
-        setupPauseButton()
+
+        // Position HUD and controls accurately for current device & orientation
+        updateLayout(for: view)
 
         // Apply market power-ups after player & HUD are initialized
         applyMarketPowerUps()
+    }
+
+    func updateLayout(for view: SKView) {
+        guard hud != nil, touchControls != nil else { return }
+        let layout = ViewportLayout.compute(for: view, sceneSize: size)
+        hud.updateLayout(layout)
+        touchControls.updateLayout(layout)
+
+        if let pauseCard = cameraManager?.cameraNode.childNode(withName: "pauseOverlay")?.childNode(withName: "pauseCardGroup") {
+            let scale = Swift.min(1.0, layout.safeWidth / 460.0)
+            pauseCard.setScale(scale)
+        }
     }
 
     private func applyMarketPowerUps() {
@@ -117,6 +132,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         levelComponents = builder.build()
         dinosaurs = levelComponents.dinosaurs
         coins = levelComponents.coins
+        platforms = levelComponents.platforms
         setupCheckpoints()
     }
 
@@ -200,24 +216,6 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         cameraManager.cameraNode.addChild(touchControls)
     }
 
-    private func setupPauseButton() {
-        let pauseButton = SKShapeNode(rectOf: CGSize(width: 48, height: 42), cornerRadius: 14)
-        pauseButton.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
-        pauseButton.strokeColor = SKColor(white: 1.0, alpha: 0.28)
-        pauseButton.lineWidth = 1.5
-        pauseButton.position = CGPoint(x: -592, y: 292)
-        pauseButton.name = "pauseButton"
-        pauseButton.zPosition = Constants.ZPosition.hud
-
-        let pauseLabel = SKLabelNode(text: "⏸")
-        pauseLabel.fontSize = 22
-        pauseLabel.verticalAlignmentMode = .center
-        pauseLabel.name = "pauseButton"
-        pauseButton.addChild(pauseLabel)
-
-        cameraManager.cameraNode.addChild(pauseButton)
-    }
-
     // MARK: - Game Loop
 
     override func update(_ currentTime: TimeInterval) {
@@ -245,6 +243,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             }
         }
         keyboardJumpJustPressed = false
+
+        // One-way platform pass-through: let player jump UP through platforms and land solidly on top
+        updateOneWayPlatforms()
 
         // Updates
         player.update(deltaTime: deltaTime)
@@ -289,6 +290,20 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
 
         touchControls.postUpdate()
+    }
+
+    private func updateOneWayPlatforms() {
+        let playerFeetY = player.position.y
+        let playerVelY = player.physicsBody?.velocity.dy ?? 0
+
+        for platform in platforms {
+            // Physics box is centered at y + 8 with height 18 -> top surface is at y + 17
+            let platformTopY = platform.position.y + 17
+            let shouldCollide = playerFeetY >= platformTopY - 8 && playerVelY <= 35
+            platform.physicsBody?.collisionBitMask = shouldCollide
+                ? (PhysicsCategory.player | PhysicsCategory.enemy)
+                : PhysicsCategory.enemy
+        }
     }
 
     private func updateGoldMagnet(deltaTime: TimeInterval) {
@@ -390,12 +405,14 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             return
         }
 
-        // Player + Ground / Platform (only count as grounded when landing from above, not hitting head from below)
+        // Player + Ground / Platform (only count as grounded when landing from above)
         if bodyA.categoryBitMask == PhysicsCategory.player &&
            (bodyB.categoryBitMask == PhysicsCategory.ground || bodyB.categoryBitMask == PhysicsCategory.platform),
            let surfaceNode = bodyB.node {
-            let surfaceTopY = surfaceNode.position.y + (surfaceNode.frame.height / 2)
-            if player.position.y >= surfaceTopY - 14 && (player.physicsBody?.velocity.dy ?? 0) <= 20 {
+            let surfaceTopY: CGFloat = bodyB.categoryBitMask == PhysicsCategory.platform
+                ? surfaceNode.position.y + 17
+                : surfaceNode.position.y + (surfaceNode.frame.height / 2)
+            if player.position.y >= surfaceTopY - 14 && (player.physicsBody?.velocity.dy ?? 0) <= 35 {
                 player.beginGroundContact(with: surfaceNode)
             }
         }
@@ -687,25 +704,31 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         overlay.name = "pauseOverlay"
         overlay.zPosition = Constants.ZPosition.overlay
 
-        let dim = SKSpriteNode(color: SKColor(white: 0, alpha: 0.48), size: size)
+        let dim = SKSpriteNode(color: SKColor(white: 0, alpha: 0.48), size: CGSize(width: size.width * 2, height: size.height * 2))
         overlay.addChild(dim)
 
+        let cardGroup = SKNode()
+        cardGroup.name = "pauseCardGroup"
+        let layout = ViewportLayout.compute(for: view, sceneSize: size)
+        cardGroup.setScale(Swift.min(1.0, layout.safeWidth / 460.0))
+        overlay.addChild(cardGroup)
+
         let bg = NodeFactory.makeGlassCard(size: CGSize(width: 420, height: 310), accentColor: ColorPalette.goldColor, cornerRadius: 24)
-        overlay.addChild(bg)
+        cardGroup.addChild(bg)
 
         let title = NodeFactory.makeTitleLabel(text: "DURAKLADI", fontSize: 32, color: ColorPalette.goldColor)
         title.position = CGPoint(x: 0, y: 92)
-        overlay.addChild(title)
+        cardGroup.addChild(title)
 
         let resumeButton = NodeFactory.makeButton(text: "Devam Et", size: CGSize(width: 220, height: 52), style: .primary)
         resumeButton.position = CGPoint(x: 0, y: 8)
         resumeButton.name = "resumeButton"
-        overlay.addChild(resumeButton)
+        cardGroup.addChild(resumeButton)
 
         let quitButton = NodeFactory.makeButton(text: "Çık", size: CGSize(width: 220, height: 52), style: .danger)
         quitButton.position = CGPoint(x: 0, y: -68)
         quitButton.name = "quitButton"
-        overlay.addChild(quitButton)
+        cardGroup.addChild(quitButton)
 
         cameraManager.cameraNode.addChild(overlay)
     }

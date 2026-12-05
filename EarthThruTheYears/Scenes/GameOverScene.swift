@@ -1,10 +1,19 @@
 import SpriteKit
 
-class GameOverScene: SKScene {
+class GameOverScene: SKScene, ResponsiveScene {
+
+    private var menuRoot: SKNode?
 
     override func didMove(to view: SKView) {
         backgroundColor = SKColor(red: 0.12, green: 0.04, blue: 0.05, alpha: 1)
         setupUI()
+        menuRoot = setupResponsiveMenuRoot(designSize: CGSize(width: 600, height: 540))
+    }
+
+    func updateLayout(for view: SKView) {
+        if let root = menuRoot {
+            applyResponsiveMenuScale(to: root, designSize: CGSize(width: 600, height: 540), in: view)
+        }
     }
 
     private func setupUI() {

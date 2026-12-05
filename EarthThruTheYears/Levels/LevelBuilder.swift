@@ -82,6 +82,7 @@ class LevelBuilder {
             coins: coins,
             dinosaurs: dinosaurs,
             powerUps: powerUps,
+            platforms: platformNodes,
             levelWidth: levelWidth,
             groundSegments: groundSegments
         )
@@ -101,7 +102,7 @@ class LevelBuilder {
             // Place coins - 80% walkable, 20% need jump
             let coinY: CGFloat
             if let nearPlatform = platforms.first(where: { abs($0.position.x - x) < 80 }) {
-                coinY = nearPlatform.position.y + 38
+                coinY = nearPlatform.position.y + 42
             } else {
                 let isGroundCoin = i % 5 < 4  // 80% on ground
                 if isGroundCoin {
@@ -138,7 +139,7 @@ class LevelBuilder {
             // Place on platforms if possible
             let y: CGFloat
             if let platform = platforms.filter({ abs($0.position.x - x) < 80 }).first {
-                y = platform.position.y + 44
+                y = platform.position.y + 48
             } else {
                 y = Constants.groundHeight + CGFloat.random(in: 90...150)
             }
@@ -155,6 +156,7 @@ struct LevelComponents {
     let coins: [Coin]
     let dinosaurs: [Dinosaur]
     let powerUps: [PowerUp]
+    let platforms: [SKNode]
     let levelWidth: CGFloat
     let groundSegments: [ClosedRange<CGFloat>]
 }

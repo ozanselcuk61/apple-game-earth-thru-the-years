@@ -124,16 +124,16 @@ class TileMapBuilder {
         for i in 0..<count {
             let width = CGFloat(random.nextInt(upperBound: 4) + 3) * tileSize
             let x = spacing * CGFloat(i + 1) + CGFloat(random.nextInt(upperBound: 80) - 40)
-            let y = Constants.groundHeight + CGFloat(random.nextInt(upperBound: 50) + 95)
+            let y = Constants.groundHeight + CGFloat(random.nextInt(upperBound: 40) + 85)
 
             let platform = SKSpriteNode(texture: platformTexture, size: CGSize(width: width, height: 48))
             platform.position = CGPoint(x: x, y: y)
             platform.zPosition = Constants.ZPosition.ground + 0.3
             platform.name = "platform"
 
-            // Walkable physics slab aligned to the grassy top half of the stone platform
-            let body = SKPhysicsBody(rectangleOf: CGSize(width: width * 0.94, height: 24),
-                                     center: CGPoint(x: 0, y: 6))
+            // Walkable one-way physics slab aligned to the grassy top surface of the stone platform
+            let body = SKPhysicsBody(rectangleOf: CGSize(width: width * 0.94, height: 18),
+                                     center: CGPoint(x: 0, y: 8))
             body.categoryBitMask = PhysicsCategory.platform
             body.collisionBitMask = PhysicsCategory.player | PhysicsCategory.enemy
             body.contactTestBitMask = PhysicsCategory.player
