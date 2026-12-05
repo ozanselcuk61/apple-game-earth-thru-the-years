@@ -1,3 +1,4 @@
+import Foundation
 import SpriteKit
 
 class CameraManager {
@@ -16,14 +17,15 @@ class CameraManager {
         cameraNode.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
     }
 
-    func update(playerPosition: CGPoint) {
+    func update(playerPosition: CGPoint, deltaTime: TimeInterval = 1.0 / 60.0) {
         let targetX = playerPosition.x
         let minX = sceneSize.width / 2
-        let maxX = max(levelWidth - sceneSize.width / 2, minX)
+        let maxX = Swift.max(levelWidth - sceneSize.width / 2, minX)
         let clampedX = targetX.clamped(to: minX...maxX)
 
         let currentX = cameraNode.position.x
-        let newX = CGFloat.lerp(from: currentX, to: clampedX, t: Constants.cameraLerpFactor)
+        let smoothFactor = CGFloat(Swift.min(1.0, Swift.max(0.01, Double(Constants.cameraLerpFactor) * deltaTime * 60.0)))
+        let newX = CGFloat.lerp(from: currentX, to: clampedX, t: smoothFactor)
         cameraNode.position.x = newX
         cameraNode.position.y = sceneSize.height / 2
     }

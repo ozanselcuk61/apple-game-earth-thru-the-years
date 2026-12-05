@@ -13,10 +13,15 @@ class HealthComponent {
 
     func takeDamage() -> Bool {
         guard !isInvincible, isAlive else { return false }
-        lives -= 1
+        lives = Swift.max(0, lives - 1)
         isInvincible = true
         invincibilityTimer = Constants.invincibilityDuration
         return true
+    }
+
+    func grantInvincibility(duration: TimeInterval) {
+        isInvincible = true
+        invincibilityTimer = Swift.max(invincibilityTimer, duration)
     }
 
     func addLife() {
@@ -24,7 +29,7 @@ class HealthComponent {
     }
 
     func setLives(_ count: Int) {
-        lives = count
+        lives = Swift.max(0, count)
     }
 
     func update(deltaTime: TimeInterval) {

@@ -14,12 +14,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     private var levelComponents: LevelComponents!
     private let levelData: LevelData
     private var dinosaurs: [Dinosaur] = []
+    private var coins: [Coin] = []
 
     // State
     private var lastUpdateTime: TimeInterval = 0
     private var isLevelComplete = false
+    private var isRespawning = false
     private var isPaused2 = false // avoid conflict with SKScene.isPaused
-    private var previousGoldForExtraLife: Int = 0
 
     // Checkpoint system
     private var lastCheckpointX: CGFloat = 150
@@ -49,34 +50,50 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         setupControls()
         setupPauseButton()
 
-        previousGoldForExtraLife = GameManager.shared.totalGold
-
-        // Apply market power-ups
+        // Apply market power-ups after player & HUD are initialized
         applyMarketPowerUps()
     }
 
     private func applyMarketPowerUps() {
-        // Shield start - temporary invincibility
+        var activeIcons: [String] = []
+
+        // Shield start: 10 seconds of shield protection without losing a life
         if GameManager.shared.hasShieldStart {
-            player.health.takeDamage() // triggers invincibility
-            player.health.addLife() // restore the life lost
+            player.activateShield(duration: 10.0)
             GameManager.shared.consumeMarketItem("shield_start")
+            activeIcons.append("🛡")
         }
 
-        // Double coins is checked in GameManager.collectGold automatically
+        // Double coins: activate for the full level before consuming 1 use
         if GameManager.shared.hasDoubleCoins {
+            GameManager.shared.activeDoubleCoins = true
             GameManager.shared.consumeMarketItem("double_coins")
+            activeIcons.append("2x💰")
         }
 
-        // Gold magnet consumed
+        // Gold magnet: pulls nearby coins toward player for the entire level
         if GameManager.shared.hasGoldMagnet {
+            GameManager.shared.activeGoldMagnet = true
             GameManager.shared.consumeMarketItem("gold_magnet")
+            activeIcons.append("🧲")
         }
 
-        // Extra jump consumed
+        // Extra jump: grants 1 mid-air double jump per ground touch
         if GameManager.shared.hasExtraJump {
+            GameManager.shared.activeExtraJump = true
+            player.hasExtraJumpBuff = true
             GameManager.shared.consumeMarketItem("extra_jump")
+            activeIcons.append("🦘")
         }
+
+        // Robot attack: companion fires lasers at nearby dinosaurs
+        if GameManager.shared.hasRobotAttack {
+            GameManager.shared.activeRobotAttack = true
+            GameManager.shared.consumeMarketItem("robot_attack")
+            activeIcons.append("⚡")
+        }
+
+        hud.updateActiveBuffs(activeIcons)
     }
 
     // MARK: - Setup
@@ -94,20 +111,23 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         let builder = LevelBuilder(levelData: levelData, scene: self)
         levelComponents = builder.build()
         dinosaurs = levelComponents.dinosaurs
+        coins = levelComponents.coins
         setupCheckpoints()
     }
 
     private func setupCheckpoints() {
         let levelWidth = levelComponents.levelWidth
-        // Place checkpoints at 25%, 50%, 75% of level
+        let segments = levelComponents.groundSegments
+        // Place checkpoints near 25%, 50%, 75% of level, snapped onto safe solid ground
         let checkpointCount = 3
         for i in 1...checkpointCount {
-            let cpX = levelWidth * CGFloat(i) / CGFloat(checkpointCount + 1)
-            checkpointPositions.append(cpX)
+            let desiredX = levelWidth * CGFloat(i) / CGFloat(checkpointCount + 1)
+            let safeX = safeGroundX(near: desiredX, in: segments)
+            checkpointPositions.append(safeX)
 
             // Visual checkpoint flag
             let flag = SKNode()
-            flag.position = CGPoint(x: cpX, y: Constants.groundHeight)
+            flag.position = CGPoint(x: safeX, y: Constants.groundHeight)
             flag.zPosition = Constants.ZPosition.decoration
 
             let pole = SKSpriteNode(color: SKColor(white: 0.7, alpha: 0.8), size: CGSize(width: 4, height: 80))
@@ -131,6 +151,19 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
+    private func safeGroundX(near targetX: CGFloat, in segments: [ClosedRange<CGFloat>]) -> CGFloat {
+        let margin: CGFloat = 50
+        let validSegments = segments.filter { $0.upperBound - $0.lowerBound >= margin * 2 }
+        let chosen = validSegments.first(where: { $0.contains(targetX) })
+            ?? validSegments.min(by: {
+                let dA = Swift.min(abs($0.lowerBound - targetX), abs($0.upperBound - targetX))
+                let dB = Swift.min(abs($1.lowerBound - targetX), abs($1.upperBound - targetX))
+                return dA < dB
+            })
+        guard let segment = chosen else { return 150 }
+        return targetX.clamped(to: (segment.lowerBound + margin)...(segment.upperBound - margin))
+    }
+
     private func setupPlayer() {
         player = PlayerCharacter(type: GameManager.shared.selectedCharacter)
         player.position = CGPoint(x: 150, y: Constants.groundHeight + 20)
@@ -139,7 +172,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private func setupRobot() {
         robot = RobotCompanion(target: player)
-        robot.position = CGPoint(x: 100, y: Constants.groundHeight + 30)
+        robot.position = CGPoint(x: 100, y: Constants.groundHeight + 90)
         addChild(robot)
     }
 
@@ -163,16 +196,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func setupPauseButton() {
-        let pauseButton = SKShapeNode(rectOf: CGSize(width: 55, height: 55), cornerRadius: 12)
-        pauseButton.fillColor = SKColor(white: 0.15, alpha: 0.7)
-        pauseButton.strokeColor = SKColor(white: 0.6, alpha: 0.6)
-        pauseButton.lineWidth = 2
-        pauseButton.position = CGPoint(x: -600, y: 290)
+        let pauseButton = SKShapeNode(rectOf: CGSize(width: 48, height: 42), cornerRadius: 14)
+        pauseButton.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
+        pauseButton.strokeColor = SKColor(white: 1.0, alpha: 0.28)
+        pauseButton.lineWidth = 1.5
+        pauseButton.position = CGPoint(x: -592, y: 292)
         pauseButton.name = "pauseButton"
         pauseButton.zPosition = Constants.ZPosition.hud
 
         let pauseLabel = SKLabelNode(text: "⏸")
-        pauseLabel.fontSize = 28
+        pauseLabel.fontSize = 22
         pauseLabel.verticalAlignmentMode = .center
         pauseLabel.name = "pauseButton"
         pauseButton.addChild(pauseLabel)
@@ -189,15 +222,18 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         if lastUpdateTime == 0 {
             deltaTime = 1.0 / 60.0
         } else {
-            deltaTime = currentTime - lastUpdateTime
+            // Clamp deltaTime to avoid spikes when returning from pause or background
+            deltaTime = Swift.min(Swift.max(currentTime - lastUpdateTime, 0), 1.0 / 20.0)
         }
         lastUpdateTime = currentTime
 
         // Player input
-        let input = touchControls.inputState
-        player.applyMovement(direction: input.horizontalDirection)
-        if input.jumpPressed {
-            player.jump()
+        if !isRespawning {
+            let input = touchControls.inputState
+            player.applyMovement(direction: input.horizontalDirection)
+            if input.jumpPressed {
+                player.jump(isJustPressed: input.jumpJustPressed)
+            }
         }
 
         // Updates
@@ -208,7 +244,21 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             dino.update(deltaTime: deltaTime)
         }
 
-        cameraManager.update(playerPosition: player.position)
+        // Market Gold Magnet: pull nearby uncollected coins toward player
+        if GameManager.shared.activeGoldMagnet {
+            updateGoldMagnet(deltaTime: deltaTime)
+        }
+
+        // Market Robot Attack: automatically zap nearby dinosaurs
+        if GameManager.shared.activeRobotAttack {
+            robot.tryAttack(dinosaurs: dinosaurs, in: self) { [weak self] defeatedDino in
+                guard let self = self else { return }
+                self.awardGold(defeatedDino.rewardPoints)
+                AudioManager.shared.playEnemyDefeatSound(on: self)
+            }
+        }
+
+        cameraManager.update(playerPosition: player.position, deltaTime: deltaTime)
         parallaxBackground.update(cameraX: cameraManager.cameraNode.position.x - size.width / 2)
 
         // Update checkpoint
@@ -223,15 +273,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         let progress = player.position.x / levelComponents.levelWidth
         hud.updateProgress(progress)
 
-        // Check for extra life
-        checkExtraLife()
-
         // Check if player fell off the world
-        if player.position.y < -200 {
-            handlePlayerDeath()
+        if !isRespawning && player.position.y < -200 {
+            handlePitFall()
         }
 
         touchControls.postUpdate()
+    }
+
+    private func updateGoldMagnet(deltaTime: TimeInterval) {
+        let magnetRadius: CGFloat = 280
+        let pullSpeed: CGFloat = 520
+        let targetPoint = CGPoint(x: player.position.x, y: player.position.y + 50)
+
+        for coin in coins where !coin.isCollected {
+            let dx = targetPoint.x - coin.position.x
+            let dy = targetPoint.y - coin.position.y
+            let dist = CGFloat((Double(dx) * Double(dx) + Double(dy) * Double(dy)).squareRoot())
+            if dist > 1 && dist < magnetRadius {
+                let step = Swift.min(dist, pullSpeed * CGFloat(deltaTime))
+                coin.position.x += (dx / dist) * step
+                coin.position.y += (dy / dist) * step
+            }
+        }
     }
 
     // MARK: - Physics Contact
@@ -241,9 +305,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
         // Player + Coin
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.coin {
-            if let coin = bodyB.node?.parent as? Coin ?? bodyB.node as? Coin {
+            if let coin = bodyB.node?.parent as? Coin ?? bodyB.node as? Coin, !coin.isCollected {
+                let coinPos = coin.position
                 coin.collect()
-                GameManager.shared.collectGold()
+                let gained = GameManager.shared.activeDoubleCoins ? Constants.coinValue * 2 : Constants.coinValue
+                awardGold(Constants.coinValue)
+                NodeFactory.spawnCoinBurst(at: coinPos, in: self)
+                NodeFactory.spawnFloatingText("+\(gained)", at: CGPoint(x: coinPos.x, y: coinPos.y + 18), color: ColorPalette.goldColor, in: self)
                 AudioManager.shared.playCoinSound(on: self)
             }
             return
@@ -251,19 +319,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
         // Player + Enemy
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.enemy {
-            if let dino = findDinosaur(from: bodyB.node) {
+            if let dino = findDinosaur(from: bodyB.node), dino.isAlive {
                 if dino.isStompedBy(player: player) {
                     // Player stomped the dinosaur
-                    dino.defeat()
-                    player.physicsBody?.velocity.dy = Constants.playerJumpImpulse * 0.6
-                    GameManager.shared.collectGold(dino.type.points)
+                    let impactPos = CGPoint(x: dino.position.x, y: dino.position.y + dino.effectiveBodySize.height * 0.6)
+                    player.physicsBody?.velocity.dy = Constants.playerJumpImpulse * 0.65
+                    NodeFactory.spawnStompBurst(at: impactPos, in: self)
+                    shakeCamera(intensity: dino.isBoss ? 10 : 6)
+                    if dino.takeHit() {
+                        let bonus = GameManager.shared.activeDoubleCoins ? dino.rewardPoints * 2 : dino.rewardPoints
+                        awardGold(dino.rewardPoints)
+                        NodeFactory.spawnFloatingText("+\(bonus) 🪙", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: ColorPalette.goldColor, in: self)
+                    } else {
+                        NodeFactory.spawnFloatingText("BOOM!", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: .orange, in: self)
+                    }
                     AudioManager.shared.playEnemyDefeatSound(on: self)
                 } else {
                     // Player takes damage
                     if player.takeDamage() {
+                        shakeCamera(intensity: 12)
                         player.syncLivesToManager()
+                        hud.updateLives(player.health.lives)
                         if !player.health.isAlive {
-                            handlePlayerDeath()
+                            triggerGameOver()
                         }
                     }
                 }
@@ -273,15 +351,26 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
         // Player + PowerUp
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.powerUp {
-            if let powerUp = bodyB.node?.parent as? PowerUp ?? bodyB.node as? PowerUp {
+            if let powerUp = bodyB.node?.parent as? PowerUp ?? bodyB.node as? PowerUp, !powerUp.isCollected {
+                let pPos = powerUp.position
                 powerUp.collect(player: player)
+                NodeFactory.spawnCoinBurst(at: pPos, in: self)
+                hud.updateLives(player.health.lives)
+                switch powerUp.type {
+                case .extraLife:
+                    hud.showExtraLifeAnimation()
+                case .shield:
+                    NodeFactory.spawnFloatingText("KALKAN!", at: CGPoint(x: pPos.x, y: pPos.y + 24), color: ColorPalette.robotAccent, in: self)
+                case .speedBoost:
+                    NodeFactory.spawnFloatingText("HIZ ARTIŞI!", at: CGPoint(x: pPos.x, y: pPos.y + 24), color: ColorPalette.goldColor, in: self)
+                }
             }
             return
         }
 
-        // Player + Boundary (death)
+        // Player + Boundary (death pit)
         if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.boundary {
-            handlePlayerDeath()
+            handlePitFall()
             return
         }
 
@@ -291,11 +380,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             return
         }
 
-        // Player + Ground (grounding detection)
+        // Player + Ground / Platform (only count as grounded when landing from above, not hitting head from below)
         if bodyA.categoryBitMask == PhysicsCategory.player &&
-           (bodyB.categoryBitMask == PhysicsCategory.ground || bodyB.categoryBitMask == PhysicsCategory.platform) {
-            if (player.physicsBody?.velocity.dy ?? 0) <= 1 {
-                player.setGrounded(true)
+           (bodyB.categoryBitMask == PhysicsCategory.ground || bodyB.categoryBitMask == PhysicsCategory.platform),
+           let surfaceNode = bodyB.node {
+            let surfaceTopY = surfaceNode.position.y + (surfaceNode.frame.height / 2)
+            if player.position.y >= surfaceTopY - 14 && (player.physicsBody?.velocity.dy ?? 0) <= 20 {
+                player.beginGroundContact(with: surfaceNode)
             }
         }
     }
@@ -304,14 +395,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         let (bodyA, bodyB) = sortBodies(contact)
 
         if bodyA.categoryBitMask == PhysicsCategory.player &&
-           (bodyB.categoryBitMask == PhysicsCategory.ground || bodyB.categoryBitMask == PhysicsCategory.platform) {
-            // Small delay before setting ungrounded to handle edge cases
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                if (self?.player.physicsBody?.velocity.dy ?? 0) > 1 ||
-                   (self?.player.physicsBody?.velocity.dy ?? 0) < -1 {
-                    self?.player.setGrounded(false)
-                }
-            }
+           (bodyB.categoryBitMask == PhysicsCategory.ground || bodyB.categoryBitMask == PhysicsCategory.platform),
+           let surfaceNode = bodyB.node {
+            player.endGroundContact(with: surfaceNode)
         }
     }
 
@@ -333,24 +419,23 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
     // MARK: - Game Events
 
-    private func checkExtraLife() {
-        let currentGold = GameManager.shared.totalGold
-        let previousHundreds = previousGoldForExtraLife / Constants.goldForExtraLife
-        let currentHundreds = currentGold / Constants.goldForExtraLife
-
-        if currentHundreds > previousHundreds {
+    private func awardGold(_ amount: Int) {
+        let gainedExtraLife = GameManager.shared.collectGold(amount)
+        if gainedExtraLife {
+            // Keep PlayerCharacter health in sync with GameManager so next frame doesn't overwrite it
+            player.health.setLives(GameManager.shared.lives)
             hud.showExtraLifeAnimation()
-            hud.updateLives(GameManager.shared.lives)
+            hud.updateLives(player.health.lives)
+            AudioManager.shared.playPowerUpSound(on: self)
         }
-        previousGoldForExtraLife = currentGold
     }
 
     private func updateCheckpoint() {
-        for cpX in checkpointPositions {
+        for (index, cpX) in checkpointPositions.enumerated() {
             if player.position.x >= cpX && cpX > lastCheckpointX {
                 lastCheckpointX = cpX
                 // Visual feedback - change checkpoint flag color
-                if let cpFlag = childNode(withName: "//checkpoint_\(checkpointPositions.firstIndex(of: cpX)! + 1)") {
+                if let cpFlag = childNode(withName: "//checkpoint_\(index + 1)") {
                     cpFlag.children.forEach { child in
                         if let sprite = child as? SKSpriteNode, sprite.size.width == 28 {
                             sprite.color = .green
@@ -376,29 +461,42 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
-    private func handlePlayerDeath() {
-        guard !isLevelComplete else { return }
+    private func handlePitFall() {
+        guard !isLevelComplete && !isRespawning else { return }
+        isRespawning = true
+
+        AudioManager.shared.playHurtSound(on: self)
 
         if GameManager.shared.loseLife() {
-            // Respawn at last checkpoint - place well above ground
+            // Respawn at last safe checkpoint
             player.physicsBody?.velocity = .zero
             player.physicsBody?.isDynamic = false
-            player.position = CGPoint(x: lastCheckpointX, y: Constants.groundHeight + 50)
-
-            // Re-enable physics after a brief delay to avoid falling through
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-                self?.player.physicsBody?.isDynamic = true
-            }
-
+            player.resetGroundState()
+            player.position = CGPoint(x: lastCheckpointX, y: Constants.groundHeight + 60)
             player.health.setLives(GameManager.shared.lives)
+            player.health.grantInvincibility(duration: Constants.invincibilityDuration)
             hud.updateLives(GameManager.shared.lives)
+
+            // Re-enable physics after a brief delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let self = self else { return }
+                self.player.physicsBody?.isDynamic = true
+                self.isRespawning = false
+            }
         } else {
-            // Game over
-            isLevelComplete = true
-            AudioManager.shared.playGameOverSound(on: self)
-            let gameOverScene = GameOverScene(size: size)
-            transitionTo(gameOverScene)
+            player.health.setLives(0)
+            hud.updateLives(0)
+            triggerGameOver()
         }
+    }
+
+    private func triggerGameOver() {
+        guard !isLevelComplete else { return }
+        isLevelComplete = true
+        GameManager.shared.saveProgress()
+        AudioManager.shared.playGameOverSound(on: self)
+        let gameOverScene = GameOverScene(size: size)
+        transitionTo(gameOverScene)
     }
 
     private func handleLevelComplete() {
@@ -406,31 +504,36 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
 
         // Check minimum gold requirement
         if GameManager.shared.levelGold < levelData.minimumGold {
-            // Show warning - not enough gold
-            let warning = SKLabelNode(text: "Yeterli altın toplanmadı! (\(GameManager.shared.levelGold)/\(levelData.minimumGold))")
-            warning.fontName = Constants.fontName
-            warning.fontSize = 20
-            warning.fontColor = .red
-            warning.position = CGPoint(x: 0, y: 0)
-            warning.zPosition = Constants.ZPosition.overlay
-            cameraManager.cameraNode.addChild(warning)
+            // Avoid stacking duplicate warnings
+            if cameraManager.cameraNode.childNode(withName: "goldWarning") == nil {
+                let warning = SKLabelNode(text: "Yeterli altın toplanmadı! (\(GameManager.shared.levelGold)/\(levelData.minimumGold))")
+                warning.name = "goldWarning"
+                warning.fontName = Constants.fontName
+                warning.fontSize = 20
+                warning.fontColor = .red
+                warning.position = CGPoint(x: 0, y: 0)
+                warning.zPosition = Constants.ZPosition.overlay
+                cameraManager.cameraNode.addChild(warning)
 
-            let fadeAction = SKAction.sequence([
-                SKAction.wait(forDuration: 2.0),
-                SKAction.fadeOut(withDuration: 0.5),
-                SKAction.removeFromParent()
-            ])
-            warning.run(fadeAction)
+                let fadeAction = SKAction.sequence([
+                    SKAction.wait(forDuration: 2.0),
+                    SKAction.fadeOut(withDuration: 0.5),
+                    SKAction.removeFromParent()
+                ])
+                warning.run(fadeAction)
+            }
             return
         }
 
         isLevelComplete = true
         AudioManager.shared.playLevelCompleteSound(on: self)
-        GameManager.shared.completeCurrentLevel()
         player.syncLivesToManager()
+        GameManager.shared.completeCurrentLevel()
 
-        let completeScene = LevelCompleteScene(size: size, goldCollected: GameManager.shared.levelGold,
-                                                 minimumGold: levelData.minimumGold)
+        let completeScene = LevelCompleteScene(size: size,
+                                               goldCollected: GameManager.shared.levelGold,
+                                               minimumGold: levelData.minimumGold,
+                                               totalCoins: levelData.totalCoins)
         transitionTo(completeScene, duration: 1.0)
     }
 
@@ -445,16 +548,19 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
             var handledByUI = false
             for node in touchedNodes {
                 if node.name == "pauseButton" {
+                    AudioManager.shared.playButtonSound(on: self)
                     togglePause()
                     handledByUI = true
                     break
                 }
-                if node.name == "resumeButton" || (node.name ?? "").hasPrefix("Devam") {
+                if isPaused2 && (node.name == "resumeButton" || (node.name ?? "").hasPrefix("Devam")) {
+                    AudioManager.shared.playButtonSound(on: self)
                     togglePause()
                     handledByUI = true
                     break
                 }
-                if node.name == "quitButton" || (node.name ?? "").hasPrefix("Çık") {
+                if isPaused2 && (node.name == "quitButton" || (node.name ?? "").hasPrefix("Çık")) {
+                    AudioManager.shared.playButtonSound(on: self)
                     let menuScene = MainMenuScene(size: size)
                     transitionTo(menuScene)
                     handledByUI = true
@@ -462,14 +568,15 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
                 }
             }
 
-            // If not a UI button, forward to touch controls
-            if !handledByUI {
+            // Do not forward touches to movement controls while paused
+            if !handledByUI && !isPaused2 {
                 touchControls.handleTouchBegan(touch, in: cameraManager.cameraNode)
             }
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard !isPaused2 else { return }
         for touch in touches {
             touchControls.handleTouchMoved(touch, in: cameraManager.cameraNode)
         }
@@ -492,10 +599,22 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         physicsWorld.speed = isPaused2 ? 0 : 1
 
         if isPaused2 {
+            touchControls.resetTouches()
             showPauseOverlay()
         } else {
+            lastUpdateTime = 0
             cameraManager.cameraNode.childNode(withName: "pauseOverlay")?.removeFromParent()
         }
+    }
+
+    private func shakeCamera(intensity: CGFloat) {
+        let shake = SKAction.sequence([
+            SKAction.moveBy(x: intensity, y: intensity * 0.5, duration: 0.03),
+            SKAction.moveBy(x: -intensity * 2, y: -intensity, duration: 0.04),
+            SKAction.moveBy(x: intensity * 1.5, y: intensity * 0.5, duration: 0.04),
+            SKAction.moveBy(x: -intensity * 0.5, y: 0, duration: 0.03)
+        ])
+        cameraManager.cameraNode.run(shake)
     }
 
     private func showPauseOverlay() {
@@ -503,26 +622,23 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         overlay.name = "pauseOverlay"
         overlay.zPosition = Constants.ZPosition.overlay
 
-        let bg = SKShapeNode(rectOf: CGSize(width: 400, height: 300), cornerRadius: 20)
-        bg.fillColor = SKColor(white: 0, alpha: 0.8)
-        bg.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.5)
-        bg.lineWidth = 2
+        let dim = SKSpriteNode(color: SKColor(white: 0, alpha: 0.48), size: size)
+        overlay.addChild(dim)
+
+        let bg = NodeFactory.makeGlassCard(size: CGSize(width: 420, height: 310), accentColor: ColorPalette.goldColor, cornerRadius: 24)
         overlay.addChild(bg)
 
-        let title = SKLabelNode(text: "DURAKLADI")
-        title.fontName = Constants.fontName
-        title.fontSize = 28
-        title.fontColor = ColorPalette.goldColor
-        title.position = CGPoint(x: 0, y: 80)
+        let title = NodeFactory.makeTitleLabel(text: "DURAKLADI", fontSize: 32, color: ColorPalette.goldColor)
+        title.position = CGPoint(x: 0, y: 92)
         overlay.addChild(title)
 
-        let resumeButton = NodeFactory.makeButton(text: "Devam Et", size: CGSize(width: 200, height: 50))
-        resumeButton.position = CGPoint(x: 0, y: 10)
+        let resumeButton = NodeFactory.makeButton(text: "Devam Et", size: CGSize(width: 220, height: 52), style: .primary)
+        resumeButton.position = CGPoint(x: 0, y: 8)
         resumeButton.name = "resumeButton"
         overlay.addChild(resumeButton)
 
-        let quitButton = NodeFactory.makeButton(text: "Çık", size: CGSize(width: 200, height: 50))
-        quitButton.position = CGPoint(x: 0, y: -60)
+        let quitButton = NodeFactory.makeButton(text: "Çık", size: CGSize(width: 220, height: 52), style: .danger)
+        quitButton.position = CGPoint(x: 0, y: -68)
         quitButton.name = "quitButton"
         overlay.addChild(quitButton)
 

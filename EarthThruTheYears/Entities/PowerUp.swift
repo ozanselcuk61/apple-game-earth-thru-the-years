@@ -46,13 +46,12 @@ class PowerUp: SKNode {
             player.health.addLife()
             player.syncLivesToManager()
         case .shield:
-            // Grant temporary invincibility
-            break
+            player.activateShield(duration: 8.0)
         case .speedBoost:
-            // Speed boost handled in GameScene
-            break
+            player.activateSpeedBoost(duration: 6.0)
         }
 
+        AudioManager.shared.playPowerUpSound(on: self)
         physicsBody?.categoryBitMask = PhysicsCategory.none
         let anim = SKAction.sequence([
             SKAction.group([
