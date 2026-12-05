@@ -1,3 +1,4 @@
+import UIKit
 import SpriteKit
 
 class GameScene: SKScene, SKPhysicsContactDelegate {
@@ -25,6 +26,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     // Checkpoint system
     private var lastCheckpointX: CGFloat = 150
     private var checkpointPositions: [CGFloat] = []
+
+    // Hardware keyboard state (Simulator & iPad keyboard)
+    private var pressedKeys: Set<UIKeyboardHIDUsage> = []
+    private var keyboardJumpJustPressed = false
 
     override init(size: CGSize) {
         self.levelData = LevelCatalog.level(era: GameManager.shared.currentEra,
@@ -227,14 +232,19 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
         lastUpdateTime = currentTime
 
-        // Player input
+        // Player input (touch + hardware keyboard)
         if !isRespawning {
             let input = touchControls.inputState
-            player.applyMovement(direction: input.horizontalDirection)
-            if input.jumpPressed {
-                player.jump(isJustPressed: input.jumpJustPressed)
+            let moveDir = abs(input.horizontalDirection) > 0.05 ? input.horizontalDirection : keyboardHorizontalDirection()
+            player.applyMovement(direction: moveDir)
+
+            let jumpHeld = input.jumpPressed || isKeyboardJumpHeld()
+            let jumpJustPressed = input.jumpJustPressed || keyboardJumpJustPressed
+            if jumpHeld {
+                player.jump(isJustPressed: jumpJustPressed)
             }
         }
+        keyboardJumpJustPressed = false
 
         // Updates
         player.update(deltaTime: deltaTime)
@@ -594,12 +604,67 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
+    // MARK: - Keyboard Handling (Simulator & iPad Keyboard)
+
+    func handleKeyDown(_ keyCode: UIKeyboardHIDUsage) -> Bool {
+        switch keyCode {
+        case .keyboardEscape, .keyboardP:
+            if !isLevelComplete {
+                AudioManager.shared.playButtonSound(on: self)
+                togglePause()
+            }
+            return true
+        case .keyboardLeftArrow, .keyboardRightArrow, .keyboardA, .keyboardD:
+            pressedKeys.insert(keyCode)
+            return true
+        case .keyboardUpArrow, .keyboardW, .keyboardSpacebar:
+            if !pressedKeys.contains(keyCode) {
+                keyboardJumpJustPressed = true
+            }
+            pressedKeys.insert(keyCode)
+            return true
+        default:
+            return false
+        }
+    }
+
+    func handleKeyUp(_ keyCode: UIKeyboardHIDUsage) -> Bool {
+        switch keyCode {
+        case .keyboardLeftArrow, .keyboardRightArrow, .keyboardA, .keyboardD,
+             .keyboardUpArrow, .keyboardW, .keyboardSpacebar:
+            pressedKeys.remove(keyCode)
+            return true
+        default:
+            return false
+        }
+    }
+
+    func resetKeyboardInput() {
+        pressedKeys.removeAll()
+        keyboardJumpJustPressed = false
+    }
+
+    private func keyboardHorizontalDirection() -> CGFloat {
+        let left = pressedKeys.contains(.keyboardLeftArrow) || pressedKeys.contains(.keyboardA)
+        let right = pressedKeys.contains(.keyboardRightArrow) || pressedKeys.contains(.keyboardD)
+        if left && !right { return -1 }
+        if right && !left { return 1 }
+        return 0
+    }
+
+    private func isKeyboardJumpHeld() -> Bool {
+        return pressedKeys.contains(.keyboardSpacebar)
+            || pressedKeys.contains(.keyboardUpArrow)
+            || pressedKeys.contains(.keyboardW)
+    }
+
     private func togglePause() {
         isPaused2 = !isPaused2
         physicsWorld.speed = isPaused2 ? 0 : 1
 
         if isPaused2 {
             touchControls.resetTouches()
+            resetKeyboardInput()
             showPauseOverlay()
         } else {
             lastUpdateTime = 0
