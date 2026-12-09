@@ -55,6 +55,7 @@ enum ColorPalette {
     static let buttonColor = SKColor(red: 0.25, green: 0.60, blue: 0.25, alpha: 1)
     static let buttonHighlight = SKColor(red: 0.35, green: 0.75, blue: 0.35, alpha: 1)
     static let goldColor = SKColor(red: 1.0, green: 0.85, blue: 0.0, alpha: 1)
+    static let amberColor = SKColor(red: 1.0, green: 0.56, blue: 0.12, alpha: 1)
     static let textColor = SKColor.white
     static let textShadow = SKColor(red: 0, green: 0, blue: 0, alpha: 0.5)
     static let heartColor = SKColor(red: 0.90, green: 0.15, blue: 0.20, alpha: 1)

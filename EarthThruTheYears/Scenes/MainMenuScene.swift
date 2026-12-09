@@ -97,47 +97,73 @@ class MainMenuScene: SKScene, ResponsiveScene {
         optionsButton.zPosition = 10
         addChild(optionsButton)
 
-        // Gold pill (top right)
-        let goldPill = SKShapeNode(rectOf: CGSize(width: 158, height: 42), cornerRadius: 21)
+        // Gold + Amber currency pills (top right)
+        let goldPill = SKShapeNode(rectOf: CGSize(width: 132, height: 40), cornerRadius: 20)
         goldPill.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.78)
         goldPill.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.7)
         goldPill.lineWidth = 1.5
-        goldPill.position = CGPoint(x: size.width - 135, y: size.height - 64)
+        goldPill.position = CGPoint(x: size.width - 218, y: size.height - 64)
         goldPill.zPosition = 10
         addChild(goldPill)
 
         let coinIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "coin"))
-        coinIcon.size = CGSize(width: 28, height: 28)
-        coinIcon.position = CGPoint(x: size.width - 188, y: size.height - 64)
+        coinIcon.size = CGSize(width: 24, height: 24)
+        coinIcon.position = CGPoint(x: size.width - 262, y: size.height - 64)
         coinIcon.zPosition = 11
         addChild(coinIcon)
 
-        let goldLabel = SKLabelNode(text: "\(GameManager.shared.totalGold) Altın")
+        let goldLabel = SKLabelNode(text: "\(GameManager.shared.totalGold)")
         goldLabel.fontName = Constants.fontName
-        goldLabel.fontSize = 16
+        goldLabel.fontSize = 17
         goldLabel.fontColor = ColorPalette.goldColor
         goldLabel.horizontalAlignmentMode = .left
         goldLabel.verticalAlignmentMode = .center
-        goldLabel.position = CGPoint(x: size.width - 166, y: size.height - 64)
+        goldLabel.position = CGPoint(x: size.width - 242, y: size.height - 64)
         goldLabel.zPosition = 11
         addChild(goldLabel)
 
-        // Character pill (top left)
-        let charPill = SKShapeNode(rectOf: CGSize(width: 170, height: 38), cornerRadius: 19)
-        charPill.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.72)
+        let amberPill = SKShapeNode(rectOf: CGSize(width: 96, height: 40), cornerRadius: 20)
+        amberPill.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.78)
+        amberPill.strokeColor = ColorPalette.amberColor.withAlphaComponent(0.75)
+        amberPill.lineWidth = 1.5
+        amberPill.position = CGPoint(x: size.width - 96, y: size.height - 64)
+        amberPill.zPosition = 10
+        addChild(amberPill)
+
+        let amberIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "amber_gem"))
+        amberIcon.size = CGSize(width: 20, height: 26)
+        amberIcon.position = CGPoint(x: size.width - 124, y: size.height - 64)
+        amberIcon.zPosition = 11
+        addChild(amberIcon)
+
+        let amberLabel = SKLabelNode(text: "\(GameManager.shared.totalAmber)")
+        amberLabel.fontName = Constants.fontName
+        amberLabel.fontSize = 17
+        amberLabel.fontColor = ColorPalette.amberColor
+        amberLabel.horizontalAlignmentMode = .left
+        amberLabel.verticalAlignmentMode = .center
+        amberLabel.position = CGPoint(x: size.width - 108, y: size.height - 64)
+        amberLabel.zPosition = 11
+        addChild(amberLabel)
+
+        // Character + Stars pill (top left)
+        let charPill = SKShapeNode(rectOf: CGSize(width: 224, height: 40), cornerRadius: 20)
+        charPill.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.76)
         charPill.strokeColor = SKColor(white: 1.0, alpha: 0.25)
         charPill.lineWidth = 1.5
-        charPill.position = CGPoint(x: 138, y: size.height - 64)
+        charPill.position = CGPoint(x: 168, y: size.height - 64)
         charPill.zPosition = 10
         addChild(charPill)
 
         let currentChar = GameManager.shared.selectedCharacter
-        let charLabel = SKLabelNode(text: "Kahraman: \(currentChar == .boy ? "Erkek" : "Kız")")
+        let starsEarned = GameManager.shared.totalStarsEarned
+        let maxStars = GameManager.shared.maxPossibleStars
+        let charLabel = SKLabelNode(text: "\(currentChar == .boy ? "Erkek" : "Kız") • ★ \(starsEarned)/\(maxStars)")
         charLabel.fontName = Constants.fontName
         charLabel.fontSize = 14
         charLabel.fontColor = .white
         charLabel.verticalAlignmentMode = .center
-        charLabel.position = CGPoint(x: 138, y: size.height - 64)
+        charLabel.position = CGPoint(x: 168, y: size.height - 64)
         charLabel.zPosition = 11
         addChild(charLabel)
     }

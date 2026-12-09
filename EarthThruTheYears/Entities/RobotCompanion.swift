@@ -65,8 +65,8 @@ class RobotCompanion: SKNode {
         visualNode?.yScale = baseScale
     }
 
-    /// Fires a laser bolt at the closest dinosaur within range when the Robot Attack buff is active.
-    func tryAttack(dinosaurs: [Dinosaur], in scene: SKScene, onDefeat: (Dinosaur) -> Void) {
+    /// Fires a laser bolt at the closest dinosaur within range when Robot Attack booster or permanent Robot Laser upgrade is active.
+    func tryAttack(dinosaurs: [Dinosaur], cooldown: TimeInterval = 1.8, in scene: SKScene, onDefeat: (Dinosaur) -> Void) {
         guard attackCooldown <= 0 else { return }
 
         let attackRange: CGFloat = 340
@@ -77,7 +77,7 @@ class RobotCompanion: SKNode {
             return CGFloat((dx * dx + dy * dy).squareRoot()) <= attackRange
         }) else { return }
 
-        attackCooldown = 1.8
+        attackCooldown = cooldown
         AudioManager.shared.playLaserSound(on: scene)
 
         let startPoint = position

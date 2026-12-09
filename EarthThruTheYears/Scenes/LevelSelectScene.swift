@@ -104,20 +104,33 @@ class LevelSelectScene: SKScene, ResponsiveScene {
                 label.name = "level_\(level)"
                 levelNode.addChild(label)
 
+                let earnedStars = GameManager.shared.stars(for: era, level: level)
+                let starStr = String(repeating: "★", count: earnedStars) + String(repeating: "☆", count: 3 - earnedStars)
+                let starLabel = SKLabelNode(text: starStr)
+                starLabel.fontName = Constants.fontName
+                starLabel.fontSize = 18
+                starLabel.fontColor = earnedStars > 0 ? ColorPalette.goldColor : SKColor(white: 0.7, alpha: 0.65)
+                starLabel.position = CGPoint(x: 0, y: -74)
+                levelNode.addChild(starLabel)
+
                 let levelData = LevelCatalog.level(era: era, subLevel: level)
-                let infoBg = SKShapeNode(rectOf: CGSize(width: 118, height: 24), cornerRadius: 12)
+                let doneMissions = levelData.missions.filter {
+                    GameManager.shared.isMissionCompleted($0, levelId: levelData.levelId)
+                }.count
+
+                let infoBg = SKShapeNode(rectOf: CGSize(width: 142, height: 24), cornerRadius: 12)
                 infoBg.fillColor = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.78)
                 infoBg.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.5)
                 infoBg.lineWidth = 1
-                infoBg.position = CGPoint(x: 0, y: -68)
+                infoBg.position = CGPoint(x: 0, y: -96)
                 levelNode.addChild(infoBg)
 
-                let infoLabel = SKLabelNode(text: "🪙 \(levelData.minimumGold) hedef")
+                let infoLabel = SKLabelNode(text: "🪙\(levelData.minimumGold) • ✓\(doneMissions)/3 Görev")
                 infoLabel.fontName = Constants.fontName
-                infoLabel.fontSize = 12
+                infoLabel.fontSize = 11
                 infoLabel.fontColor = ColorPalette.goldColor
                 infoLabel.verticalAlignmentMode = .center
-                infoLabel.position = CGPoint(x: 0, y: -68)
+                infoLabel.position = CGPoint(x: 0, y: -96)
                 levelNode.addChild(infoLabel)
             } else {
                 let lock = SKLabelNode(text: "🔒")
@@ -138,7 +151,7 @@ class LevelSelectScene: SKScene, ResponsiveScene {
                 bossLabel.fontName = Constants.fontName
                 bossLabel.fontSize = 13
                 bossLabel.fontColor = SKColor(red: 1.0, green: 0.35, blue: 0.35, alpha: 1.0)
-                bossLabel.position = CGPoint(x: 0, y: -92)
+                bossLabel.position = CGPoint(x: 0, y: -120)
                 levelNode.addChild(bossLabel)
             }
 

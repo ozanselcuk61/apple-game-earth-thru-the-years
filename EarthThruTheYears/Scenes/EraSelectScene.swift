@@ -113,9 +113,11 @@ class EraSelectScene: SKScene, ResponsiveScene {
                 card.addChild(lock)
             } else {
                 let unlocked = GameManager.shared.unlockedLevels[era] ?? 0
-                let progressLabel = SKLabelNode(text: "★ \(Swift.min(unlocked, era.totalLevels))/\(era.totalLevels) Bölüm Açık")
+                let eraStars = GameManager.shared.totalStars(for: era)
+                let maxEraStars = era.totalLevels * 3
+                let progressLabel = SKLabelNode(text: "★ \(eraStars)/\(maxEraStars) Yıldız • \(Swift.min(unlocked, era.totalLevels))/\(era.totalLevels) Bölüm")
                 progressLabel.fontName = Constants.fontName
-                progressLabel.fontSize = 14
+                progressLabel.fontSize = 13
                 progressLabel.fontColor = ColorPalette.goldColor
                 progressLabel.position = CGPoint(x: 0, y: -136)
                 card.addChild(progressLabel)

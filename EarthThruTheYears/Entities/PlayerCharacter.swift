@@ -54,12 +54,16 @@ class PlayerCharacter: SKNode {
         visualSprite = visual.childNode(withName: "sprite") as? SKSpriteNode
         shadowNode = visual.childNode(withName: "shadow")
 
+        // Subtle perk aura badge for unlocked special explorer perks
+        applyActivePerkVisual()
+
         // Compound physics body: rounded circle at feet + 76pt total height so player clears platforms cleanly
         let feetCircle = SKPhysicsBody(circleOfRadius: 18, center: CGPoint(x: 0, y: 18))
         let torsoRect = SKPhysicsBody(rectangleOf: CGSize(width: 32, height: 44), center: CGPoint(x: 0, y: 54))
         let body = SKPhysicsBody(bodies: [feetCircle, torsoRect])
         body.categoryBitMask = PhysicsCategory.player
-        body.contactTestBitMask = PhysicsCategory.coin | PhysicsCategory.enemy | PhysicsCategory.powerUp |
+        body.contactTestBitMask = PhysicsCategory.coin | PhysicsCategory.amber | PhysicsCategory.chest |
+                                   PhysicsCategory.enemy | PhysicsCategory.powerUp |
                                    PhysicsCategory.boundary | PhysicsCategory.endFlag |
                                    PhysicsCategory.ground | PhysicsCategory.platform
         body.collisionBitMask = PhysicsCategory.ground | PhysicsCategory.platform
@@ -69,6 +73,26 @@ class PlayerCharacter: SKNode {
         body.restitution = 0
         body.mass = 1.0
         physicsBody = body
+    }
+
+    private func applyActivePerkVisual() {
+        let perk = GameManager.shared.activePerk
+        guard perk != .classic else { return }
+        let ringColor: SKColor
+        switch perk {
+        case .classic: return
+        case .goldHunter: ringColor = ColorPalette.goldColor
+        case .astronaut: ringColor = ColorPalette.robotAccent
+        case .knight: ringColor = SKColor(red: 0.30, green: 0.92, blue: 0.52, alpha: 1.0)
+        }
+        let ring = SKShapeNode(ellipseOf: CGSize(width: 66, height: 18))
+        ring.fillColor = ringColor.withAlphaComponent(0.18)
+        ring.strokeColor = ringColor.withAlphaComponent(0.75)
+        ring.lineWidth = 2.0
+        ring.glowWidth = 2.0
+        ring.position = CGPoint(x: 0, y: 4)
+        ring.zPosition = -0.5
+        addChild(ring)
     }
 
     // MARK: - Movement
@@ -91,9 +115,10 @@ class PlayerCharacter: SKNode {
 
     func jump(isJustPressed: Bool) {
         guard let body = physicsBody else { return }
+        let jumpVelocity = Constants.playerJumpImpulse * GameManager.shared.jumpBoostMultiplier
 
         if isGrounded || coyoteTimer > 0 {
-            body.velocity.dy = Constants.playerJumpImpulse
+            body.velocity.dy = jumpVelocity
             groundedSurfaces.removeAll()
             isGrounded = false
             coyoteTimer = 0
@@ -104,7 +129,7 @@ class PlayerCharacter: SKNode {
             AudioManager.shared.playJumpSound(on: self)
         } else if isJustPressed && airJumpsRemaining > 0 {
             airJumpsRemaining -= 1
-            body.velocity.dy = Constants.playerJumpImpulse * 0.92
+            body.velocity.dy = jumpVelocity * 0.92
             playSquashStretch(scaleX: 0.84, scaleY: 1.18)
             showDoubleJumpEffect()
             AudioManager.shared.playJumpSound(on: self)
@@ -116,7 +141,7 @@ class PlayerCharacter: SKNode {
         groundedSurfaces.insert(ObjectIdentifier(surface))
         isGrounded = true
         coyoteTimer = 0
-        airJumpsRemaining = hasExtraJumpBuff ? 1 : 0
+        airJumpsRemaining = (hasExtraJumpBuff || GameManager.shared.hasPermanentDoubleJump) ? 1 : 0
 
         if wasAirborne {
             playSquashStretch(scaleX: 1.16, scaleY: 0.86)
@@ -140,7 +165,7 @@ class PlayerCharacter: SKNode {
         groundedSurfaces.removeAll()
         isGrounded = false
         coyoteTimer = 0
-        airJumpsRemaining = hasExtraJumpBuff ? 1 : 0
+        airJumpsRemaining = (hasExtraJumpBuff || GameManager.shared.hasPermanentDoubleJump) ? 1 : 0
     }
 
     private func playSquashStretch(scaleX: CGFloat, scaleY: CGFloat) {

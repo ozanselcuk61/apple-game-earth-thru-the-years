@@ -11,4 +11,6 @@ enum PhysicsCategory {
     static let boundary:  UInt32 = 0x1 << 6   // 64
     static let platform:  UInt32 = 0x1 << 7   // 128
     static let endFlag:   UInt32 = 0x1 << 8   // 256
+    static let amber:     UInt32 = 0x1 << 9   // 512
+    static let chest:     UInt32 = 0x1 << 10  // 1024
 }

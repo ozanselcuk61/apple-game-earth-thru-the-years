@@ -52,6 +52,14 @@ class LevelBuilder {
         let powerUps = placePowerUps(levelWidth: levelWidth, platforms: platformNodes)
         powerUps.forEach { scene.addChild($0) }
 
+        // Rare Amber Gems (high platforms & scenic jump arcs)
+        let amberGems = placeAmberGems(levelWidth: levelWidth, platforms: platformNodes)
+        amberGems.forEach { scene.addChild($0) }
+
+        // Interactive Treasure Chests
+        let chests = placeChests(levelWidth: levelWidth, platforms: platformNodes, groundSegments: groundSegments)
+        chests.forEach { scene.addChild($0) }
+
         // End flag
         let endFlag = NodeFactory.makeEndFlag()
         endFlag.position = CGPoint(x: levelWidth - 100, y: Constants.groundHeight)
@@ -80,6 +88,8 @@ class LevelBuilder {
 
         return LevelComponents(
             coins: coins,
+            amberGems: amberGems,
+            chests: chests,
             dinosaurs: dinosaurs,
             powerUps: powerUps,
             platforms: platformNodes,
@@ -150,10 +160,68 @@ class LevelBuilder {
 
         return powerUps
     }
+
+    // MARK: - Rare Amber Gems Placement
+
+    private func placeAmberGems(levelWidth: CGFloat, platforms: [SKNode]) -> [AmberGem] {
+        var gems: [AmberGem] = []
+        let count = levelData.amberCount
+        guard count > 0 else { return gems }
+
+        for i in 0..<count {
+            let gem = AmberGem()
+            if !platforms.isEmpty {
+                let platformIndex = Swift.min(platforms.count - 1, ((i + 1) * platforms.count) / (count + 1))
+                let plat = platforms[platformIndex]
+                // Hovering invitingly above a platform top (easy to reach by jumping on the platform)
+                gem.position = CGPoint(x: plat.position.x, y: plat.position.y + 72)
+            } else {
+                let x = levelWidth * CGFloat(i + 1) / CGFloat(count + 1)
+                gem.position = CGPoint(x: x, y: Constants.groundHeight + 135)
+            }
+            gems.append(gem)
+        }
+        return gems
+    }
+
+    // MARK: - Treasure Chest Placement
+
+    private func placeChests(levelWidth: CGFloat, platforms: [SKNode], groundSegments: [ClosedRange<CGFloat>]) -> [TreasureChest] {
+        var chests: [TreasureChest] = []
+        let count = levelData.chestCount
+        let baseGold = 18 + levelData.era.rawValue * 6 + levelData.subLevel * 2
+        let baseAmber = levelData.subLevel >= 3 ? 2 : 1
+
+        for i in 0..<count {
+            let chest = TreasureChest(goldReward: baseGold, amberReward: baseAmber)
+            let targetX = levelWidth * CGFloat(i + 1) / CGFloat(count + 1)
+
+            // Prefer placing on a nearby platform, else snap onto solid ground
+            if let plat = platforms.min(by: { abs($0.position.x - targetX) < abs($1.position.x - targetX) }),
+               abs(plat.position.x - targetX) < 420 {
+                // Platform physics top is at y + 17
+                chest.position = CGPoint(x: plat.position.x, y: plat.position.y + 17)
+            } else {
+                let valid = groundSegments.first(where: { $0.contains(targetX) })
+                    ?? groundSegments.first(where: { $0.upperBound - $0.lowerBound >= 120 })
+                let safeX: CGFloat
+                if let seg = valid {
+                    safeX = targetX.clamped(to: (seg.lowerBound + 60)...(seg.upperBound - 60))
+                } else {
+                    safeX = targetX.clamped(to: 400...(levelWidth - 400))
+                }
+                chest.position = CGPoint(x: safeX, y: Constants.groundHeight)
+            }
+            chests.append(chest)
+        }
+        return chests
+    }
 }
 
 struct LevelComponents {
     let coins: [Coin]
+    let amberGems: [AmberGem]
+    let chests: [TreasureChest]
     let dinosaurs: [Dinosaur]
     let powerUps: [PowerUp]
     let platforms: [SKNode]

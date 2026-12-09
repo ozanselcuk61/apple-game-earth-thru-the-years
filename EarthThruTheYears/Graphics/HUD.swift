@@ -8,8 +8,11 @@ class HUD: SKNode {
 
     private let livesLabel = SKLabelNode()
     private let goldLabel = SKLabelNode()
+    private let amberLabel = SKLabelNode()
     private let levelLabel = SKLabelNode()
     private let buffsLabel = SKLabelNode()
+    private let comboBadge = SKNode()
+    private let comboLabel = SKLabelNode()
     private var heartNodes: [SKNode] = []
     private let progressBar: SKShapeNode
     private let progressFill: SKCropNode
@@ -37,7 +40,7 @@ class HUD: SKNode {
         let glassFill = SKColor(red: 0.05, green: 0.10, blue: 0.14, alpha: 0.74)
         let glassStroke = SKColor(white: 1.0, alpha: 0.24)
 
-        // --- LEFT CLUSTER (Pause button + Gold pill + Buff icons) ---
+        // --- LEFT CLUSTER (Pause button + Gold pill + Amber pill + Buff icons) ---
         addChild(leftCluster)
 
         let pauseButton = SKShapeNode(rectOf: CGSize(width: 44, height: 40), cornerRadius: 14)
@@ -63,25 +66,46 @@ class HUD: SKNode {
         bar2.name = "pauseButton"
         pauseButton.addChild(bar2)
 
-        let goldPill = SKShapeNode(rectOf: CGSize(width: 112, height: 40), cornerRadius: 20)
+        let goldPill = SKShapeNode(rectOf: CGSize(width: 96, height: 40), cornerRadius: 20)
         goldPill.fillColor = glassFill
         goldPill.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.65)
         goldPill.lineWidth = 1.5
-        goldPill.position = CGPoint(x: 110, y: 0)
+        goldPill.position = CGPoint(x: 100, y: 0)
         leftCluster.addChild(goldPill)
 
         let coinIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "coin"))
-        coinIcon.size = CGSize(width: 26, height: 26)
-        coinIcon.position = CGPoint(x: 74, y: 0)
+        coinIcon.size = CGSize(width: 24, height: 24)
+        coinIcon.position = CGPoint(x: 70, y: 0)
         leftCluster.addChild(coinIcon)
 
         goldLabel.fontName = Constants.fontName
-        goldLabel.fontSize = 19
+        goldLabel.fontSize = 18
         goldLabel.fontColor = ColorPalette.goldColor
         goldLabel.horizontalAlignmentMode = .left
         goldLabel.verticalAlignmentMode = .center
-        goldLabel.position = CGPoint(x: 94, y: 0)
+        goldLabel.position = CGPoint(x: 88, y: 0)
         leftCluster.addChild(goldLabel)
+
+        // Rare Amber Gem currency pill
+        let amberPill = SKShapeNode(rectOf: CGSize(width: 78, height: 40), cornerRadius: 20)
+        amberPill.fillColor = glassFill
+        amberPill.strokeColor = ColorPalette.amberColor.withAlphaComponent(0.75)
+        amberPill.lineWidth = 1.5
+        amberPill.position = CGPoint(x: 194, y: 0)
+        leftCluster.addChild(amberPill)
+
+        let amberIcon = SKSpriteNode(texture: NodeFactory.hdTexture(named: "amber_gem"))
+        amberIcon.size = CGSize(width: 20, height: 26)
+        amberIcon.position = CGPoint(x: 172, y: 0)
+        leftCluster.addChild(amberIcon)
+
+        amberLabel.fontName = Constants.fontName
+        amberLabel.fontSize = 18
+        amberLabel.fontColor = ColorPalette.amberColor
+        amberLabel.horizontalAlignmentMode = .left
+        amberLabel.verticalAlignmentMode = .center
+        amberLabel.position = CGPoint(x: 188, y: 0)
+        leftCluster.addChild(amberLabel)
 
         buffsLabel.fontName = Constants.fontNameRegular
         buffsLabel.fontSize = 14
@@ -91,7 +115,7 @@ class HUD: SKNode {
         buffsLabel.position = CGPoint(x: 6, y: -32)
         leftCluster.addChild(buffsLabel)
 
-        // --- CENTER CLUSTER (Level title + Progress bar + Goal gold) ---
+        // --- CENTER CLUSTER (Level title + Progress bar + Goal gold + Live Combo badge) ---
         addChild(centerCluster)
 
         let centerPill = SKShapeNode(rectOf: CGSize(width: 246, height: 60), cornerRadius: 18)
@@ -124,6 +148,23 @@ class HUD: SKNode {
         progressFill.position = CGPoint(x: 0, y: -9)
         centerCluster.addChild(progressFill)
 
+        // Combo multiplier pill below center bar (visible when multiplier >= 2)
+        let comboBg = SKShapeNode(rectOf: CGSize(width: 136, height: 28), cornerRadius: 14)
+        comboBg.fillColor = SKColor(red: 0.85, green: 0.35, blue: 0.06, alpha: 0.92)
+        comboBg.strokeColor = ColorPalette.goldColor
+        comboBg.lineWidth = 1.5
+        comboBadge.addChild(comboBg)
+
+        comboLabel.fontName = Constants.fontName
+        comboLabel.fontSize = 14
+        comboLabel.fontColor = .white
+        comboLabel.verticalAlignmentMode = .center
+        comboBadge.addChild(comboLabel)
+
+        comboBadge.position = CGPoint(x: 0, y: -56)
+        comboBadge.isHidden = true
+        centerCluster.addChild(comboBadge)
+
         // --- RIGHT CLUSTER (Lives pill anchored strictly to safeRight) ---
         addChild(rightCluster)
 
@@ -145,6 +186,7 @@ class HUD: SKNode {
 
         updateLives(Constants.startingLives)
         updateGold(0)
+        updateAmber(0)
         updateLevel(era: .triassic, level: 1)
         updateLayout(ViewportLayout.compute(for: nil, sceneSize: Constants.sceneSize))
     }
@@ -153,7 +195,7 @@ class HUD: SKNode {
 
     func updateLayout(_ layout: ViewportLayout) {
         // Scale HUD cleanly if screen is narrow (e.g., iPhone Portrait) so pills never overlap or clip
-        let hudScale = (layout.safeWidth / 760.0).clamped(to: 0.45...1.0)
+        let hudScale = (layout.safeWidth / 820.0).clamped(to: 0.45...1.0)
         leftCluster.setScale(hudScale)
         centerCluster.setScale(hudScale)
         rightCluster.setScale(hudScale)
@@ -205,6 +247,76 @@ class HUD: SKNode {
         guard gold != currentDisplayedGold else { return }
         currentDisplayedGold = gold
         goldLabel.text = "\(gold)"
+    }
+
+    private var currentDisplayedAmber: Int = -1
+
+    func updateAmber(_ amber: Int) {
+        guard amber != currentDisplayedAmber else { return }
+        currentDisplayedAmber = amber
+        amberLabel.text = "\(amber)"
+    }
+
+    private var currentComboMult: Int = 1
+
+    func updateCombo(multiplier: Int, streak: Int) {
+        if multiplier <= 1 {
+            if !comboBadge.isHidden {
+                comboBadge.isHidden = true
+            }
+            currentComboMult = 1
+            return
+        }
+
+        comboBadge.isHidden = false
+        comboLabel.text = "🔥 x\(multiplier) KOMBO (\(streak))"
+        if multiplier != currentComboMult {
+            currentComboMult = multiplier
+            comboBadge.removeAction(forKey: "comboPop")
+            comboBadge.run(SKAction.sequence([
+                SKAction.scale(to: 1.25, duration: 0.08),
+                SKAction.scale(to: 1.0, duration: 0.12)
+            ]), withKey: "comboPop")
+        }
+    }
+
+    func showMissionComplete(_ title: String) {
+        centerCluster.childNode(withName: "missionToast")?.removeFromParent()
+
+        let toast = SKNode()
+        toast.name = "missionToast"
+        toast.position = CGPoint(x: 0, y: -96)
+        toast.zPosition = 20
+
+        let bg = SKShapeNode(rectOf: CGSize(width: 290, height: 36), cornerRadius: 18)
+        bg.fillColor = SKColor(red: 0.08, green: 0.42, blue: 0.22, alpha: 0.94)
+        bg.strokeColor = ColorPalette.goldColor
+        bg.lineWidth = 1.8
+        toast.addChild(bg)
+
+        let label = SKLabelNode(text: "✓ Görev: \(title)")
+        label.fontName = Constants.fontName
+        label.fontSize = 14
+        label.fontColor = .white
+        label.verticalAlignmentMode = .center
+        toast.addChild(label)
+
+        toast.setScale(0.7)
+        toast.alpha = 0
+        centerCluster.addChild(toast)
+
+        toast.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 1.0, duration: 0.18),
+                SKAction.fadeIn(withDuration: 0.18)
+            ]),
+            SKAction.wait(forDuration: 2.0),
+            SKAction.group([
+                SKAction.moveBy(x: 0, y: 18, duration: 0.35),
+                SKAction.fadeOut(withDuration: 0.35)
+            ]),
+            SKAction.removeFromParent()
+        ]))
     }
 
     func updateActiveBuffs(_ icons: [String]) {

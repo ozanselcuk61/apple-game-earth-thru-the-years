@@ -16,6 +16,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     private let levelData: LevelData
     private var dinosaurs: [Dinosaur] = []
     private var coins: [Coin] = []
+    private var amberGems: [AmberGem] = []
+    private var chests: [TreasureChest] = []
     private var platforms: [SKNode] = []
 
     // State
@@ -23,6 +25,18 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     private var isLevelComplete = false
     private var isRespawning = false
     private var isPaused2 = false // avoid conflict with SKScene.isPaused
+
+    // Combo multiplier system
+    private var comboStreak: Int = 0
+    private var comboTimer: TimeInterval = 0
+    private var maxComboMultiplier: Int = 1
+
+    // Live 3-mission tracking for current run
+    private var enemiesDefeated: Int = 0
+    private var tookDamageInLevel: Bool = false
+    private var chestsOpened: Int = 0
+    private var amberCollectedInLevel: Int = 0
+    private var announcedMissions: Set<Int> = []
 
     // Checkpoint system
     private var lastCheckpointX: CGFloat = 150
@@ -107,40 +121,53 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
 
     private func applyMarketPowerUps() {
         var activeIcons: [String] = []
+        let gm = GameManager.shared
 
-        // Shield start: 10 seconds of shield protection without losing a life
-        if GameManager.shared.hasShieldStart {
-            player.activateShield(duration: 10.0)
-            GameManager.shared.consumeMarketItem("shield_start")
+        // Knight Explorer Perk: starts every level with a 15-second shield
+        if gm.activePerk == .knight {
+            player.activateShield(duration: 15.0)
             activeIcons.append("🛡")
         }
 
+        // Shield start booster: 10 seconds of shield protection without losing a life
+        if gm.hasShieldStart {
+            player.activateShield(duration: gm.activePerk == .knight ? 20.0 : 10.0)
+            gm.consumeMarketItem("shield_start")
+            if !activeIcons.contains("🛡") { activeIcons.append("🛡") }
+        }
+
         // Double coins: activate for the full level before consuming 1 use
-        if GameManager.shared.hasDoubleCoins {
-            GameManager.shared.activeDoubleCoins = true
-            GameManager.shared.consumeMarketItem("double_coins")
+        if gm.hasDoubleCoins {
+            gm.activeDoubleCoins = true
+            gm.consumeMarketItem("double_coins")
             activeIcons.append("2x💰")
         }
 
-        // Gold magnet: pulls nearby coins toward player for the entire level
-        if GameManager.shared.hasGoldMagnet {
-            GameManager.shared.activeGoldMagnet = true
-            GameManager.shared.consumeMarketItem("gold_magnet")
+        // Gold magnet booster or permanent Magnet Core upgrade
+        if gm.hasGoldMagnet {
+            gm.activeGoldMagnet = true
+            gm.consumeMarketItem("gold_magnet")
+            activeIcons.append("🧲")
+        } else if gm.passiveMagnetRadius > 0 {
             activeIcons.append("🧲")
         }
 
-        // Extra jump: grants 1 mid-air double jump per ground touch
-        if GameManager.shared.hasExtraJump {
-            GameManager.shared.activeExtraJump = true
+        // Extra jump booster or permanent Lv3 Jump Boots
+        if gm.hasExtraJump {
+            gm.activeExtraJump = true
             player.hasExtraJumpBuff = true
-            GameManager.shared.consumeMarketItem("extra_jump")
+            gm.consumeMarketItem("extra_jump")
+            activeIcons.append("🦘")
+        } else if gm.hasPermanentDoubleJump {
             activeIcons.append("🦘")
         }
 
-        // Robot attack: companion fires lasers at nearby dinosaurs
-        if GameManager.shared.hasRobotAttack {
-            GameManager.shared.activeRobotAttack = true
-            GameManager.shared.consumeMarketItem("robot_attack")
+        // Robot attack booster or permanent Robot Laser upgrade
+        if gm.hasRobotAttack {
+            gm.activeRobotAttack = true
+            gm.consumeMarketItem("robot_attack")
+            activeIcons.append("⚡")
+        } else if gm.passiveRobotAttackCooldown != nil {
             activeIcons.append("⚡")
         }
 
@@ -150,7 +177,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     // MARK: - Setup
 
     private func setupPhysics() {
-        physicsWorld.gravity = CGVector(dx: 0, dy: Constants.gravity)
+        let gravityScale: CGFloat = GameManager.shared.activePerk == .astronaut ? 0.82 : 1.0
+        physicsWorld.gravity = CGVector(dx: 0, dy: Constants.gravity * gravityScale)
         physicsWorld.contactDelegate = self
     }
 
@@ -163,6 +191,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         levelComponents = builder.build()
         dinosaurs = levelComponents.dinosaurs
         coins = levelComponents.coins
+        amberGems = levelComponents.amberGems
+        chests = levelComponents.chests
         platforms = levelComponents.platforms
         setupCheckpoints()
     }
@@ -290,17 +320,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
             dino.update(deltaTime: deltaTime)
         }
 
-        // Market Gold Magnet: pull nearby uncollected coins toward player
-        if GameManager.shared.activeGoldMagnet {
-            updateGoldMagnet(deltaTime: deltaTime)
+        // Combo decay timer
+        if comboTimer > 0 {
+            comboTimer -= deltaTime
+            if comboTimer <= 0 {
+                resetCombo()
+            }
         }
 
-        // Market Robot Attack: automatically zap nearby dinosaurs
-        if GameManager.shared.activeRobotAttack {
-            robot.tryAttack(dinosaurs: dinosaurs, in: self) { [weak self] defeatedDino in
+        // Magnet pull: works for both booster (300pt) and permanent Magnet Core upgrade (120/190/270pt)
+        let activeMagnetRange: CGFloat = GameManager.shared.activeGoldMagnet ? 300 : 0
+        let magnetRange = Swift.max(activeMagnetRange, GameManager.shared.passiveMagnetRadius)
+        if magnetRange > 0 {
+            updateGoldMagnet(deltaTime: deltaTime, radius: magnetRange)
+        }
+
+        // Robot Laser: works for both booster (1.1s) and permanent Robot Laser upgrade (3.0/2.0/1.3s)
+        let boosterCD: TimeInterval? = GameManager.shared.activeRobotAttack ? 1.1 : nil
+        let passiveCD = GameManager.shared.passiveRobotAttackCooldown
+        if let laserCD = [boosterCD, passiveCD].compactMap({ $0 }).min() {
+            robot.tryAttack(dinosaurs: dinosaurs, cooldown: laserCD, in: self) { [weak self] defeatedDino in
                 guard let self = self else { return }
-                self.awardGold(defeatedDino.rewardPoints)
-                AudioManager.shared.playEnemyDefeatSound(on: self)
+                self.handleEnemyDefeated(defeatedDino, at: CGPoint(x: defeatedDino.position.x,
+                                                                   y: defeatedDino.position.y + defeatedDino.effectiveBodySize.height * 0.6))
             }
         }
 
@@ -312,6 +354,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
 
         // HUD updates
         hud.updateGold(GameManager.shared.levelGold)
+        hud.updateAmber(GameManager.shared.levelAmber)
         hud.updateLives(player.health.lives)
         hud.showGoldRequirement(current: GameManager.shared.levelGold, required: levelData.minimumGold)
 
@@ -327,6 +370,78 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         touchControls.postUpdate()
     }
 
+    // MARK: - Combo & Mission Helpers
+
+    private var currentComboMultiplier: Int {
+        switch comboStreak {
+        case 0...3: return 1
+        case 4...7: return 2
+        case 8...12: return 3
+        case 13...19: return 4
+        default: return 5
+        }
+    }
+
+    private func registerComboHit() {
+        comboStreak += 1
+        comboTimer = 2.4
+        let mult = currentComboMultiplier
+        if mult > maxComboMultiplier {
+            maxComboMultiplier = mult
+        }
+        hud.updateCombo(multiplier: mult, streak: comboStreak)
+        checkLiveMissions()
+    }
+
+    private func resetCombo() {
+        comboStreak = 0
+        comboTimer = 0
+        hud.updateCombo(multiplier: 1, streak: 0)
+    }
+
+    private func checkLiveMissions() {
+        for mission in levelData.missions {
+            guard !announcedMissions.contains(mission.index) else { continue }
+            var achieved = false
+            switch mission.type {
+            case .defeatEnemies(let target):
+                achieved = enemiesDefeated >= target
+            case .reachCombo(let target):
+                achieved = maxComboMultiplier >= target
+            case .openChests(let target):
+                achieved = chestsOpened >= target
+            case .collectAllAmber(let target):
+                achieved = amberCollectedInLevel >= target
+            case .noDamage:
+                achieved = false // Evaluated upon completing the level
+            }
+            if achieved {
+                announcedMissions.insert(mission.index)
+                hud.showMissionComplete(mission.title)
+                AudioManager.shared.playPowerUpSound(on: self)
+            }
+        }
+    }
+
+    private func handleEnemyDefeated(_ dino: Dinosaur, at impactPos: CGPoint) {
+        enemiesDefeated += 1
+        let boostedBase = Int((Double(dino.rewardPoints) * GameManager.shared.treasureBonusMultiplier).rounded())
+        let beforeGold = GameManager.shared.levelGold
+        awardGold(boostedBase)
+        let actualGold = GameManager.shared.levelGold - beforeGold
+        NodeFactory.spawnFloatingText("+\(actualGold) 🪙", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: ColorPalette.goldColor, in: self)
+
+        if dino.isBoss {
+            GameManager.shared.collectAmber(2)
+            amberCollectedInLevel += 2
+            hud.updateAmber(GameManager.shared.levelAmber)
+            NodeFactory.spawnTreasureBurst(at: impactPos, in: self)
+            NodeFactory.spawnFloatingText("+2 Kehribar!", at: CGPoint(x: impactPos.x, y: impactPos.y + 54), color: ColorPalette.amberColor, in: self)
+        }
+        AudioManager.shared.playEnemyDefeatSound(on: self)
+        checkLiveMissions()
+    }
+
     private func updateOneWayPlatforms() {
         let playerFeetY = player.position.y
         let playerVelY = player.physicsBody?.velocity.dy ?? 0
@@ -340,19 +455,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         }
     }
 
-    private func updateGoldMagnet(deltaTime: TimeInterval) {
-        let magnetRadius: CGFloat = 280
-        let pullSpeed: CGFloat = 520
+    private func updateGoldMagnet(deltaTime: TimeInterval, radius: CGFloat) {
+        let pullSpeed: CGFloat = 540
         let targetPoint = CGPoint(x: player.position.x, y: player.position.y + 50)
 
         for coin in coins where !coin.isCollected {
             let dx = targetPoint.x - coin.position.x
             let dy = targetPoint.y - coin.position.y
             let dist = CGFloat((Double(dx) * Double(dx) + Double(dy) * Double(dy)).squareRoot())
-            if dist > 1 && dist < magnetRadius {
+            if dist > 1 && dist < radius {
                 let step = Swift.min(dist, pullSpeed * CGFloat(deltaTime))
                 coin.position.x += (dx / dist) * step
                 coin.position.y += (dy / dist) * step
+            }
+        }
+
+        for gem in amberGems where !gem.isCollected {
+            let dx = targetPoint.x - gem.position.x
+            let dy = targetPoint.y - gem.position.y
+            let dist = CGFloat((Double(dx) * Double(dx) + Double(dy) * Double(dy)).squareRoot())
+            if dist > 1 && dist < radius {
+                let step = Swift.min(dist, pullSpeed * CGFloat(deltaTime))
+                gem.position.x += (dx / dist) * step
+                gem.position.y += (dy / dist) * step
             }
         }
     }
@@ -367,11 +492,58 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
             if let coin = bodyB.node?.parent as? Coin ?? bodyB.node as? Coin, !coin.isCollected {
                 let coinPos = coin.position
                 coin.collect()
-                let gained = GameManager.shared.activeDoubleCoins ? Constants.coinValue * 2 : Constants.coinValue
-                awardGold(Constants.coinValue)
+                registerComboHit()
+                let mult = currentComboMultiplier
+                let rawAmount = Constants.coinValue * mult
+                let beforeGold = GameManager.shared.levelGold
+                awardGold(rawAmount)
+                let actualGained = GameManager.shared.levelGold - beforeGold
                 NodeFactory.spawnCoinBurst(at: coinPos, in: self)
-                NodeFactory.spawnFloatingText("+\(gained)", at: CGPoint(x: coinPos.x, y: coinPos.y + 18), color: ColorPalette.goldColor, in: self)
+                let text = mult > 1 ? "+\(actualGained) (x\(mult)!)" : "+\(actualGained)"
+                NodeFactory.spawnFloatingText(text, at: CGPoint(x: coinPos.x, y: coinPos.y + 18), color: ColorPalette.goldColor, in: self)
                 AudioManager.shared.playCoinSound(on: self)
+            }
+            return
+        }
+
+        // Player + Rare Amber Gem
+        if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.amber {
+            if let gem = bodyB.node?.parent as? AmberGem ?? bodyB.node as? AmberGem, !gem.isCollected {
+                let gemPos = gem.position
+                gem.collect()
+                GameManager.shared.collectAmber(1)
+                amberCollectedInLevel += 1
+                hud.updateAmber(GameManager.shared.levelAmber)
+                registerComboHit()
+                NodeFactory.spawnTreasureBurst(at: gemPos, in: self)
+                NodeFactory.spawnFloatingText("+1 Kehribar!", at: CGPoint(x: gemPos.x, y: gemPos.y + 24), color: ColorPalette.amberColor, in: self)
+                AudioManager.shared.playAmberSound(on: self)
+                checkLiveMissions()
+            }
+            return
+        }
+
+        // Player + Treasure Chest
+        if bodyA.categoryBitMask == PhysicsCategory.player && bodyB.categoryBitMask == PhysicsCategory.chest {
+            if let chest = bodyB.node?.parent as? TreasureChest ?? bodyB.node as? TreasureChest, chest.open() {
+                let chestPos = CGPoint(x: chest.position.x, y: chest.position.y + 42)
+                chestsOpened += 1
+                let boostedGold = Int((Double(chest.goldReward) * GameManager.shared.treasureBonusMultiplier).rounded())
+                let beforeGold = GameManager.shared.levelGold
+                awardGold(boostedGold)
+                let actualGold = GameManager.shared.levelGold - beforeGold
+                GameManager.shared.collectAmber(chest.amberReward)
+                amberCollectedInLevel += chest.amberReward
+                hud.updateAmber(GameManager.shared.levelAmber)
+                registerComboHit()
+                NodeFactory.spawnTreasureBurst(at: chestPos, in: self)
+                shakeCamera(intensity: 7)
+                NodeFactory.spawnFloatingText("+\(actualGold) 🪙  +\(chest.amberReward) Kehribar!",
+                                              at: CGPoint(x: chestPos.x, y: chestPos.y + 20),
+                                              color: ColorPalette.goldColor,
+                                              in: self)
+                AudioManager.shared.playChestSound(on: self)
+                checkLiveMissions()
             }
             return
         }
@@ -385,17 +557,18 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
                     player.physicsBody?.velocity.dy = Constants.playerJumpImpulse * 0.65
                     NodeFactory.spawnStompBurst(at: impactPos, in: self)
                     shakeCamera(intensity: dino.isBoss ? 10 : 6)
+                    registerComboHit()
                     if dino.takeHit() {
-                        let bonus = GameManager.shared.activeDoubleCoins ? dino.rewardPoints * 2 : dino.rewardPoints
-                        awardGold(dino.rewardPoints)
-                        NodeFactory.spawnFloatingText("+\(bonus) 🪙", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: ColorPalette.goldColor, in: self)
+                        handleEnemyDefeated(dino, at: impactPos)
                     } else {
                         NodeFactory.spawnFloatingText("BOOM!", at: CGPoint(x: impactPos.x, y: impactPos.y + 24), color: .orange, in: self)
+                        AudioManager.shared.playEnemyDefeatSound(on: self)
                     }
-                    AudioManager.shared.playEnemyDefeatSound(on: self)
                 } else {
                     // Player takes damage
                     if player.takeDamage() {
+                        tookDamageInLevel = true
+                        resetCombo()
                         shakeCamera(intensity: 12)
                         player.syncLivesToManager()
                         hud.updateLives(player.health.lives)
@@ -525,6 +698,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
     private func handlePitFall() {
         guard !isLevelComplete && !isRespawning else { return }
         isRespawning = true
+        tookDamageInLevel = true
+        resetCombo()
 
         AudioManager.shared.playHurtSound(on: self)
 
@@ -560,6 +735,34 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         transitionTo(gameOverScene)
     }
 
+    private func evaluateMissions() -> [MissionOutcome] {
+        var outcomes: [MissionOutcome] = []
+        for mission in levelData.missions {
+            let achieved: Bool
+            switch mission.type {
+            case .defeatEnemies(let target):
+                achieved = enemiesDefeated >= target
+            case .noDamage:
+                achieved = !tookDamageInLevel
+            case .reachCombo(let target):
+                achieved = maxComboMultiplier >= target
+            case .openChests(let target):
+                achieved = chestsOpened >= target
+            case .collectAllAmber(let target):
+                achieved = amberCollectedInLevel >= target
+            }
+
+            let isFirstTime: Bool
+            if achieved {
+                isFirstTime = GameManager.shared.markMissionCompleted(mission, levelId: levelData.levelId)
+            } else {
+                isFirstTime = false
+            }
+            outcomes.append(MissionOutcome(mission: mission, completed: achieved, isFirstTime: isFirstTime))
+        }
+        return outcomes
+    }
+
     private func handleLevelComplete() {
         guard !isLevelComplete else { return }
 
@@ -589,12 +792,25 @@ class GameScene: SKScene, SKPhysicsContactDelegate, ResponsiveScene {
         isLevelComplete = true
         AudioManager.shared.playLevelCompleteSound(on: self)
         player.syncLivesToManager()
+
+        // Compute & persist stars (1-3)
+        let gold = GameManager.shared.levelGold
+        let twoStarTarget = Swift.max(levelData.minimumGold + 1, Int(Double(levelData.totalCoins) * 0.55))
+        let threeStarTarget = Swift.max(twoStarTarget + 1, Int(Double(levelData.totalCoins) * 0.80))
+        let earnedStars = gold >= threeStarTarget ? 3 : (gold >= twoStarTarget ? 2 : 1)
+        GameManager.shared.recordLevelStars(earnedStars, era: levelData.era, level: levelData.subLevel)
+
+        // Evaluate & reward 3 side missions
+        let missionOutcomes = evaluateMissions()
+
         GameManager.shared.completeCurrentLevel()
 
         let completeScene = LevelCompleteScene(size: size,
-                                               goldCollected: GameManager.shared.levelGold,
+                                               goldCollected: gold,
+                                               amberCollected: GameManager.shared.levelAmber,
                                                minimumGold: levelData.minimumGold,
-                                               totalCoins: levelData.totalCoins)
+                                               totalCoins: levelData.totalCoins,
+                                               missionOutcomes: missionOutcomes)
         transitionTo(completeScene, duration: 1.0)
     }
 

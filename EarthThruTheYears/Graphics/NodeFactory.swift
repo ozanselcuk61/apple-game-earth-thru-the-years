@@ -502,6 +502,88 @@ enum NodeFactory {
         }
     }
 
+    static func makeAmberGem() -> SKNode {
+        let container = SKNode()
+        container.name = "amberGem"
+
+        let glow = SKShapeNode(circleOfRadius: 28)
+        glow.fillColor = ColorPalette.amberColor.withAlphaComponent(0.28)
+        glow.strokeColor = ColorPalette.amberColor.withAlphaComponent(0.55)
+        glow.lineWidth = 1.5
+        glow.zPosition = -1
+        let pulse = SKAction.sequence([
+            SKAction.scale(to: 1.2, duration: 0.7),
+            SKAction.scale(to: 0.9, duration: 0.7)
+        ])
+        glow.run(SKAction.repeatForever(pulse))
+        container.addChild(glow)
+
+        let sprite = SKSpriteNode(texture: hdTexture(named: "amber_gem"))
+        sprite.size = CGSize(width: 38, height: 50)
+        container.addChild(sprite)
+
+        let float = SKAction.sequence([
+            SKAction.moveBy(x: 0, y: 8, duration: 0.85),
+            SKAction.moveBy(x: 0, y: -8, duration: 0.85)
+        ])
+        float.timingMode = .easeInEaseOut
+        container.run(SKAction.repeatForever(float))
+
+        return container
+    }
+
+    static func makeTreasureChest(isOpen: Bool = false) -> SKNode {
+        let container = SKNode()
+        container.name = "treasureChest"
+
+        let glow = SKShapeNode(circleOfRadius: 42)
+        glow.name = "chestGlow"
+        glow.fillColor = ColorPalette.goldColor.withAlphaComponent(0.22)
+        glow.strokeColor = ColorPalette.goldColor.withAlphaComponent(0.45)
+        glow.lineWidth = 1.5
+        glow.position = CGPoint(x: 0, y: 26)
+        glow.zPosition = -1
+        let pulse = SKAction.sequence([
+            SKAction.scale(to: 1.15, duration: 0.9),
+            SKAction.scale(to: 0.92, duration: 0.9)
+        ])
+        glow.run(SKAction.repeatForever(pulse))
+        container.addChild(glow)
+
+        let sprite = SKSpriteNode(texture: hdTexture(named: isOpen ? "chest_open" : "chest_closed"))
+        sprite.name = "chestSprite"
+        sprite.size = CGSize(width: 72, height: 62)
+        sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
+        sprite.position = CGPoint(x: 0, y: 0)
+        container.addChild(sprite)
+
+        return container
+    }
+
+    static func spawnTreasureBurst(at position: CGPoint, in parent: SKNode) {
+        for i in 0..<14 {
+            let angle = Double(i) * (Double.pi * 2.0 / 14.0) + Double.random(in: -0.12...0.12)
+            let spark = SKShapeNode(circleOfRadius: CGFloat.random(in: 4...7))
+            spark.fillColor = i % 3 == 0 ? ColorPalette.amberColor : (i % 3 == 1 ? ColorPalette.goldColor : .white)
+            spark.strokeColor = .clear
+            spark.position = position
+            spark.zPosition = Constants.ZPosition.foreground
+            parent.addChild(spark)
+
+            let dist = CGFloat.random(in: 42...92)
+            let dx = CGFloat(cos(angle)) * dist
+            let dy = CGFloat(sin(angle)) * dist + 28
+            spark.run(SKAction.sequence([
+                SKAction.group([
+                    SKAction.moveBy(x: dx, y: dy, duration: 0.55),
+                    SKAction.fadeOut(withDuration: 0.55),
+                    SKAction.scale(to: 0.2, duration: 0.55)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
+
     static func spawnFloatingText(_ text: String, at position: CGPoint, color: SKColor, in parent: SKNode) {
         let label = SKLabelNode(text: text)
         label.fontName = Constants.fontName

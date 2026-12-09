@@ -31,6 +31,8 @@ class AudioManager {
         cachedWaveData["levelComplete"] = synthesizeTone(frequencies: [523.25, 659.25, 783.99, 1046.5], durations: [0.1, 0.1, 0.1, 0.28], volume: 0.26)
         cachedWaveData["gameOver"] = synthesizeTone(frequencies: [392.0, 349.23, 329.63, 261.63], durations: [0.14, 0.14, 0.14, 0.32], volume: 0.26)
         cachedWaveData["button"] = synthesizeTone(frequencies: [660.0], durations: [0.045], volume: 0.18)
+        cachedWaveData["amber"] = synthesizeTone(frequencies: [1174.66, 1567.98, 2093.0], durations: [0.055, 0.055, 0.14], volume: 0.24)
+        cachedWaveData["chest"] = synthesizeTone(frequencies: [523.25, 659.25, 783.99, 1046.5, 1318.51], durations: [0.05, 0.05, 0.05, 0.07, 0.20], volume: 0.27)
     }
 
     private func play(_ key: String) {
@@ -54,6 +56,14 @@ class AudioManager {
 
     func playCoinSound(on node: SKNode) {
         play("coin")
+    }
+
+    func playAmberSound(on node: SKNode) {
+        play("amber")
+    }
+
+    func playChestSound(on node: SKNode) {
+        play("chest")
     }
 
     func playJumpSound(on node: SKNode) {
